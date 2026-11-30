@@ -3,25 +3,50 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Register - NMDC</title>
+    <title>Register | Taiwan P2913 — NMDC Survey Team</title>
     <style>
-        body { font-family: Arial; background-color: #f4f7f6; padding: 20px; display: flex; justify-content: center; align-items: center; min-height: 90vh; }
-        .card { background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); width: 100%; max-width: 400px; }
-        h2 { text-align: center; margin-top: 0; }
-        .form-group { margin-bottom: 20px; position: relative; }
-        label { font-weight: 600; margin-bottom: 8px; display: block; font-size: 14px; }
-        input { width: 100%; padding: 12px; font-size: 16px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; }
-        .eye-icon { position: absolute; right: 12px; top: 38px; cursor: pointer; font-size: 18px; user-select: none; }
-        button { background-color: #28a745; color: white; border: none; padding: 14px; font-size: 16px; font-weight: bold; border-radius: 6px; cursor: pointer; width: 100%; }
-        .flash { padding: 10px; border-radius: 6px; margin-bottom: 15px; text-align: center; font-size: 14px; background-color: #ffe6e6; color: #cc0000; }
+        body { font-family: Arial, sans-serif; background-color: #f4f7f6; padding: 20px; display: flex; justify-content: center; align-items: center; min-height: 90vh; margin: 0; }
+        .card { background: white; padding: 28px 30px; border-radius: 12px; border-top: 5px solid #0f2c59; box-shadow: 0 6px 20px rgba(15,44,89,0.08); width: 100%; max-width: 430px; box-sizing: border-box; }
+        .brand-bar { display: flex; justify-content: center; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+        .badge-nmdc { background: #0f2c59; color: #ffffff; font-size: 11px; font-weight: 700; letter-spacing: 0.7px; padding: 4px 9px; border-radius: 4px; text-transform: uppercase; }
+        .badge-proj { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; font-size: 11px; font-weight: 700; letter-spacing: 0.5px; padding: 3px 9px; border-radius: 4px; text-transform: uppercase; }
+        h2 { text-align: center; margin: 4px 0 4px 0; color: #0f172a; font-size: 22px; }
+        .team-title { text-align: center; font-size: 14px; font-weight: 700; color: #0f2c59; margin: 0 0 4px 0; }
+        .project-sub { text-align: center; font-size: 12px; color: #64748b; margin: 0 0 16px 0; line-height: 1.4; }
+        .context-box { background: #f8fafc; border-left: 3px solid #0284c7; border-radius: 6px; padding: 10px 12px; margin-bottom: 18px; font-size: 12px; color: #334155; line-height: 1.45; }
+        .form-group { margin-bottom: 16px; position: relative; }
+        label { font-weight: 600; margin-bottom: 6px; display: block; font-size: 13.5px; color: #1e293b; }
+        input { width: 100%; padding: 11px 12px; font-size: 15px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; }
+        input[type="password"], input.pwd-input { padding-right: 42px; }
+        input:focus { outline: none; border-color: #0284c7; box-shadow: 0 0 0 3px rgba(2,132,199,0.12); }
+        .eye-icon { position: absolute; right: 12px; top: 34px; cursor: pointer; font-size: 18px; user-select: none; }
+        button { background-color: #28a745; color: white; border: none; padding: 13px; font-size: 15.5px; font-weight: bold; border-radius: 6px; cursor: pointer; width: 100%; margin-top: 4px; }
+        button:hover { background-color: #218838; }
+        .flash { padding: 10px; border-radius: 6px; margin-bottom: 15px; text-align: center; font-size: 13.5px; background-color: #ffe6e6; color: #cc0000; border: 1px solid #f5c2c7; }
+        .back-link { text-align: center; margin-top: 16px; font-size: 14px; }
+        .back-link a { color: #0f2c59; font-weight: 600; text-decoration: none; }
+        .back-link a:hover { text-decoration: underline; }
+        .footer-note { text-align: center; font-size: 11px; color: #94a3b8; margin-top: 16px; padding-top: 12px; border-top: 1px solid #e2e8f0; }
     </style>
 </head>
 <body>
     <div class="card">
+        <div class="brand-bar">
+            <span class="badge-nmdc">NMDC Dredging &amp; Marine</span>
+            <span class="badge-proj">Taiwan &bull; Project P2913</span>
+        </div>
         <h2>Register Account</h2>
+        <div class="team-title">Taiwan &ndash; P2913 NMDC Survey Team</div>
+        <div class="project-sub">Tung-Hsiao 2nd Stage Subsea Gas Pipeline<br>DPR, KPI &amp; Survey Operations Portal</div>
+
+        <div class="context-box">
+            <strong>Authorized Team Access:</strong> This portal is for <strong>Taiwan P2913 NMDC Survey Team</strong> personnel (Onshore, Nearshore &amp; Offshore). Please register using your official <strong>@nmdc-group.com</strong> corporate email.
+        </div>
+
         {% with messages = get_flashed_messages() %}
           {% if messages %}<div class="flash">{{ messages[0] }}</div>{% endif %}
         {% endwith %}
+
         <form method="POST">
             <div class="form-group">
                 <label>Corporate Email:</label>
@@ -29,17 +54,19 @@
             </div>
             <div class="form-group">
                 <label>Password:</label>
-                <input type="password" name="password" id="regPass" required>
+                <input type="password" name="password" id="regPass" class="pwd-input" required>
                 <span class="eye-icon" onclick="togglePass('regPass', this)">👁️</span>
             </div>
             <div class="form-group">
                 <label>Confirm Password:</label>
-                <input type="password" name="confirm_password" id="regConfirm" required>
+                <input type="password" name="confirm_password" id="regConfirm" class="pwd-input" required>
                 <span class="eye-icon" onclick="togglePass('regConfirm', this)">👁️</span>
             </div>
-            <button type="submit">Create Account</button>
+            <button type="submit">Create Survey Team Account</button>
         </form>
-        <div style="text-align: center; margin-top: 20px;"><a href="/login">Back to Login</a></div>
+
+        <div class="back-link"><a href="/login">&larr; Back to Login</a></div>
+        <div class="footer-note">NMDC Group &bull; Taiwan P2913 Survey Department &bull; Authorized Personnel Only</div>
     </div>
     <script>
         function togglePass(id, icon) {
