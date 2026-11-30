@@ -8,6 +8,7 @@ PERSISTENT_IMAGE_DIR = os.path.join(BASE_DIR, "assets", "current_wsr_images")
 os.makedirs(PERSISTENT_IMAGE_DIR, exist_ok=True)
 
 ALLOWED_SCOPES = ("ONSHORE", "NEARSHORE", "OFFSHORE")
+DELETED_SCOPE = "__DELETED__"
 SCOPE_PREFIX = {"ONSHORE": "on", "NEARSHORE": "nr", "OFFSHORE": "off"}
 MIME_BY_EXT = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
 
@@ -115,8 +116,13 @@ def _serialize_slot(slot_id, title, scope, kind, has_date, default_date, rec, is
 def list_visual_hub_assets():
     _, WsrImageAsset = _db_models()
     recs = {r.img_id: r for r in WsrImageAsset.query.all() if not is_excel_table_slot(r.img_id)}
-    items = [_serialize_slot(s["id"], s["title"], s["scope"], s["kind"], s["has_date"], s["default_date"], recs.pop(s["id"], None), False) for s in CANONICAL_SLOTS]
+    items = []
+    for s in CANONICAL_SLOTS:
+        rec = recs.pop(s["id"], None)
+        if rec and rec.scope == DELETED_SCOPE: continue
+        items.append(_serialize_slot(s["id"], s["title"], s["scope"], s["kind"], s["has_date"], s["default_date"], rec, False))
     for r in sorted(recs.values(), key=lambda x: x.img_id):
+        if r.scope == DELETED_SCOPE: continue
         if r.is_custom or (r.scope in ALLOWED_SCOPES):
             sc = r.scope if r.scope in ALLOWED_SCOPES else "ONSHORE"
             items.append(_serialize_slot(r.img_id, r.title or r.img_id, sc, "chart", True, "", r, True))
@@ -145,6 +151,7 @@ def serve_image(img_id):
     if is_excel_table_slot(img_id): return jsonify({"error": "Excel tables are managed inside WSR only"}), 403
     _, WsrImageAsset = _db_models()
     rec = WsrImageAsset.query.filter_by(img_id=img_id).first()
+    if rec and rec.scope == DELETED_SCOPE: return jsonify({"error": "Slot deleted"}), 404
     if rec and rec.data_b64:
         raw = base64.b64decode(rec.data_b64)
         mime = rec.mime_type or MIME_BY_EXT.get((rec.ext or ".png").lower(), "image/png")
@@ -218,11 +225,22 @@ def api_create_slot():
 @visual_hub_bp.route("/api/slots/<img_id>", methods=["DELETE"])
 @login_required
 def api_delete_slot(img_id):
-    if img_id in CANONICAL_MAP or is_excel_table_slot(img_id): return jsonify({"error": "Canonical and Excel slots cannot be deleted"}), 403
+    if is_excel_table_slot(img_id): return jsonify({"error": "Excel table slots are managed inside WSR only"}), 403
     db, WsrImageAsset = _db_models()
     rec = WsrImageAsset.query.filter_by(img_id=img_id).first()
-    if not rec or not rec.is_custom: return jsonify({"error": "Custom slot not found"}), 404
-    db.session.delete(rec); db.session.commit()
+    if img_id in CANONICAL_MAP:
+        now, actor = datetime.datetime.utcnow(), _actor_name()
+        if not rec:
+            rec = WsrImageAsset(img_id=img_id, ext=".png", data_b64="", updated_by=actor, updated_at=now,
+                                survey_date="", scope=DELETED_SCOPE, title="", mime_type="", file_size_kb=0, is_custom=False)
+            db.session.add(rec)
+        else:
+            rec.data_b64, rec.survey_date, rec.scope, rec.file_size_kb = "", "", DELETED_SCOPE, 0
+            rec.updated_by, rec.updated_at = actor, now
+        db.session.commit()
+    else:
+        if not rec or rec.scope == DELETED_SCOPE: return jsonify({"error": "Slot not found"}), 404
+        db.session.delete(rec); db.session.commit()
     for ext in (".png", ".jpg", ".jpeg", ".webp"):
         p = os.path.join(PERSISTENT_IMAGE_DIR, f"{img_id}{ext}")
         if os.path.exists(p):

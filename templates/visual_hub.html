@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Survey Visual Hub ? NMDC P2913</title>
+<title>Image Portal ? NMDC P2913</title>
 <style>
   :root { --navy:#0b2e4c; --blue:#1d4ed8; --bg:#f1f5f9; --card:#ffffff; --border:#cbd5e1; --text:#0f172a; --muted:#64748b; }
   * { box-sizing:border-box; }
@@ -61,7 +61,7 @@
 <body>
 <header class="topbar">
   <div class="brand">
-    <h1>Survey Visual Hub</h1>
+    <h1>Image Portal</h1>
     <small>NMDC Project 20012 / Taiwan P2913 &bull; Delegated Field Charts &amp; Site Photos (WSR Auto-Ingest)</small>
   </div>
   <div class="nav-actions">
@@ -163,8 +163,8 @@ function renderGrid() {
     const thumb = s.has_image
       ? `<img src="${esc(s.image_url)}" alt="${esc(s.title)}" loading="lazy">`
       : `<div class="thumb-empty">No image uploaded yet</div>`;
-    const who = s.updated_by ? `Updated by <strong>${esc(s.updated_by)}</strong>${s.updated_at ? " &bull; " + esc(s.updated_at) : ""}` : "Not yet updated in Hub";
-    const delBtn = s.is_custom ? `<button type="button" class="btn btn-danger btn-sm" data-del="${esc(s.id)}">Delete</button>` : "";
+    const who = s.updated_by ? `Updated by <strong>${esc(s.updated_by)}</strong>${s.updated_at ? " &bull; " + esc(s.updated_at) : ""}` : "Not yet updated in Image Portal";
+    const delBtn = `<button type="button" class="btn btn-danger btn-sm" data-del="${esc(s.id)}">Delete</button>`;
     const dateInput = s.has_date
       ? `<div class="field-row"><label>Survey Date / Caption</label><input type="text" data-date="${esc(s.id)}" value="${esc(s.survey_date)}" placeholder="e.g., 2026-November-30"></div>`
       : "";
@@ -193,7 +193,7 @@ function renderGrid() {
 
 async function loadAssets() {
   const res = await fetch("/visual-hub/api/assets", { cache: "no-store" });
-  if (!res.ok) throw new Error("Failed to load visual hub assets");
+  if (!res.ok) throw new Error("Failed to load Image Portal assets");
   const data = await res.json();
   allSlots = data.slots || [];
   updateStats(data.counts || {});
@@ -221,12 +221,15 @@ async function saveSlot(imgId, btn) {
 }
 
 async function deleteSlot(imgId) {
-  if (!confirm(`Delete custom slot "${imgId}" permanently?`)) return;
+  const slot = allSlots.find((x) => x.id === imgId);
+  const label = slot ? `${slot.title} (${imgId})` : imgId;
+  if (!confirm(`Step 1 of 2: Are you sure you want to delete slot "${label}"?`)) return;
+  if (!confirm(`Step 2 of 2 (FINAL CONFIRMATION): Permanently delete "${label}" and remove its image from Image Portal & WSR?`)) return;
   const res = await fetch(`/visual-hub/api/slots/${encodeURIComponent(imgId)}`, { method: "DELETE" });
   const data = await res.json();
   if (!res.ok || !data.ok) return showToast(data.error || "Delete failed", true);
   await loadAssets();
-  showToast(`Deleted custom slot ${imgId}`);
+  showToast(`Deleted slot ${imgId}`);
 }
 
 $("scopeTabs").addEventListener("click", (e) => {

@@ -568,16 +568,16 @@ Previous Hardware Movement and Status:
       <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
         <div class="flex flex-wrap justify-between items-center mb-4 border-b pb-4 gap-3">
           <div>
-            <span class="text-[10px] font-bold uppercase tracking-wider bg-sky-100 text-sky-800 px-2.5 py-0.5 rounded">Survey Visual Hub &bull; Preview Only</span>
+            <span class="text-[10px] font-bold uppercase tracking-wider bg-sky-100 text-sky-800 px-2.5 py-0.5 rounded">Image Portal &bull; Preview Only</span>
             <h2 class="text-lg font-bold text-slate-800 mt-1">Auto-Ingested Field Charts &amp; Site Photos</h2>
-            <p class="text-xs text-slate-500">Updated by Onshore, Nearshore &amp; Offshore surveyors in Survey Visual Hub. WSR automatically ingests the latest images and dates on commit.</p>
+            <p class="text-xs text-slate-500">Updated by Onshore, Nearshore &amp; Offshore surveyors in Image Portal. WSR automatically ingests the latest images and dates on commit.</p>
           </div>
           <div class="flex flex-wrap gap-2">
             <button type="button" onclick="syncVisualHubAssets(true)" class="bg-sky-50 hover:bg-sky-100 text-sky-800 px-3.5 py-2 rounded-lg text-sm font-bold border border-sky-300 transition">
-              &#x21BB; Sync Latest from Visual Hub
+              &#x21BB; Sync Latest from Image Portal
             </button>
             <a href="/visual-hub" target="_blank" class="bg-slate-100 hover:bg-slate-200 text-slate-800 px-3.5 py-2 rounded-lg text-sm font-bold border border-slate-300 transition inline-flex items-center">
-              Open Survey Visual Hub &#x2197;
+              Open Image Portal &#x2197;
             </a>
             <button id="btn-commit" onclick="commitReportForBoss()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-lg text-sm font-bold shadow transition">
               &#x2713; Commit Final WSR (Generate Word &amp; PDF)
@@ -1824,12 +1824,12 @@ Rewrite and polish the user's draft notes for the specified WSR section into for
         });
         if (meta) {
           const c = data.counts || {};
-          meta.innerHTML = `Synced <strong>${c.ALL || visualHubSlots.length}</strong> field slots from Survey Visual Hub &bull; <span class="text-emerald-700 font-semibold">${c.FRESH || 0} updated this week</span> &bull; <span class="text-amber-700 font-semibold">${c.AGING || 0} aging/disk seed</span>`;
+          meta.innerHTML = `Synced <strong>${c.ALL || visualHubSlots.length}</strong> field slots from Image Portal &bull; <span class="text-emerald-700 font-semibold">${c.FRESH || 0} updated this week</span> &bull; <span class="text-amber-700 font-semibold">${c.AGING || 0} aging/disk seed</span>`;
         }
         renderImageGrid();
-        if (showNotice) alert('Synced ' + visualHubSlots.length + ' latest field visuals from Survey Visual Hub.');
+        if (showNotice) alert('Synced ' + visualHubSlots.length + ' latest field visuals from Image Portal.');
       } catch (err) {
-        if (meta) meta.textContent = 'Visual Hub offline preview mode (' + err.message + ')';
+        if (meta) meta.textContent = 'Image Portal offline preview mode (' + err.message + ')';
         renderImageGrid();
       }
     }
@@ -1846,7 +1846,7 @@ Rewrite and polish the user's draft notes for the specified WSR section into for
         const imgHtml = s.has_image
           ? `<img src="${s.image_url}" alt="${s.title}" class="w-full h-36 object-contain bg-slate-900 rounded mb-2" loading="lazy">`
           : `<div class="w-full h-36 bg-slate-100 border border-dashed border-slate-300 rounded mb-2 flex items-center justify-center text-xs text-slate-400">No image uploaded</div>`;
-        const who = s.updated_by ? `Updated by <strong>${s.updated_by}</strong>${s.updated_at ? ' &bull; ' + s.updated_at : ''}` : 'Managed in Survey Visual Hub';
+        const who = s.updated_by ? `Updated by <strong>${s.updated_by}</strong>${s.updated_at ? ' &bull; ' + s.updated_at : ''}` : 'Managed in Image Portal';
         return `<div class="border border-slate-200 rounded-lg p-3 bg-slate-50 flex flex-col">
           <div class="flex justify-between items-start gap-2 mb-1.5">
             <div>
