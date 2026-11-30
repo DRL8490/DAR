@@ -841,7 +841,8 @@ def hydrate_images_from_db():
 
 def build_baseline_from_release(rec) -> dict:
     pl = json.loads(rec.payload_json or "{}")
-    fmt = lambda items: "\n".join(f"{i+1}. {re.sub(r'^\s*\d+[\.\)]\s*', '', str(x)).strip()}" for i, x in enumerate(items or []) if str(x).strip())
+    _num_pat = re.compile(r'^\s*\d+[\.\)]\s*')
+    fmt = lambda items: "\n".join(f"{i+1}. {_num_pat.sub('', str(x)).strip()}" for i, x in enumerate(items or []) if str(x).strip())
     raw_txt = "\n\n".join([f"20012 WSR {rec.year_week}", f"Highlights\n{fmt(pl.get('highlights'))}", f"Look ahead\n{fmt(pl.get('look_ahead'))}", f"Outstanding Tasks\n{fmt(pl.get('outstanding_tasks'))}", f"Hardware Movement and Status\n{fmt(pl.get('hardware_status'))}", "NMDC Hardware from Abu Dhabi"])
     return {
         "status": "ok", "source": "database", "year_week": rec.year_week,
