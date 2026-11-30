@@ -124,10 +124,17 @@ def plot_seabed_layer(ax, seabed_xyz, x_lim, y_lim, is_zoomed=False, show_contou
             t = ax.text(px, py, fmt.format(float(pz)), fontsize=5.0 if is_zoomed else 4.7, fontweight="bold", color="#475569", ha="center", va="bottom", alpha=0.8, zorder=2, clip_on=True)
             t.set_path_effects([patheffects.withStroke(linewidth=1.5, foreground="white")])
 
-def _row_world_corners(r, b):
-    ae = float(r.get("aslaid_e") if r.get("aslaid_e") not in (None, "") else b["design_e"])
-    an = float(r.get("aslaid_n") if r.get("aslaid_n") not in (None, "") else b["design_n"])
-    hdg = float(r.get("heading_deg") if r.get("heading_deg") not in (None, "") else b["bearing"])
+def _row_world_corners(r, b=None):
+    try:
+        pts = [[float(r[f"c{i}_e"]), float(r[f"c{i}_n"])] for i in (1, 2, 3, 4)]
+        if all(abs(pt[0]) > 1000.0 and abs(pt[1]) > 1000.0 for pt in pts):
+            return np.asarray(pts, dtype=float)
+    except Exception:
+        pass
+    b = b or {}
+    ae = float(r.get("aslaid_e") if r.get("aslaid_e") not in (None, "") else b.get("design_e", 0.0))
+    an = float(r.get("aslaid_n") if r.get("aslaid_n") not in (None, "") else b.get("design_n", 0.0))
+    hdg = float(r.get("heading_deg") if r.get("heading_deg") not in (None, "") else b.get("bearing", 195.854))
     return _box_corners_cw(ae, an, (hdg - 180.0) % 360.0)[0]
 
 def _collect_box_placements(ledger_list, loc_id, cur_uno, mat_id, is_first, include_history, cur_dt=""):
@@ -214,6 +221,18 @@ def generate_a3_4panel_chart(
         ledger_list, loc_id, cur_uno, mat_id, is_first, include_history, metrics.get("install_date", "")
     )
     hist_map = {k: v[-1] for k, v in hist_groups.items() if v}
+    _xu_l2 = str(metrics.get("crossing_id") or "").strip().upper()
+    l1_xing = (_xu_l2[:-3] + "_L1") if _xu_l2.endswith("_L2") else ""
+    l1_under_map = {}
+    if l1_xing:
+        _cur_dt = str(metrics.get("install_date") or "").strip()
+        for _lr in sorted((ledger_list or []), key=lambda x: (str(x.get("install_date") or ""), int(float(x.get("unit_no") or 0)))):
+            _lc = str(_lr.get("crossing_id") or "").strip().upper()
+            _lb = str(_lr.get("design_box_id") or "").strip()
+            _ldt = str(_lr.get("install_date") or "").strip()
+            if _lc == l1_xing and _lb and abs(float(_lr.get("aslaid_e") or 0)) > 1000.0 and abs(float(_lr.get("aslaid_n") or 0)) > 1000.0:
+                if not _cur_dt or not _ldt or _ldt <= _cur_dt:
+                    l1_under_map[_lb] = _lr
 
     xing_up = str(metrics.get("crossing_id") or "").strip().upper()
     is_split_a3b3 = xing_up.startswith("CR-A3") or xing_up.startswith("CR-B3")
@@ -321,7 +340,11 @@ def generate_a3_4panel_chart(
     else:
         ax1 = fig.add_axes([33.0 / W_MM, 41.0 / H_MM, 128.0 / W_MM, 219.0 / H_MM])
         hw1, hh1 = (128.0 / 1000.0) * float(scale_p1) / 2.0, (219.0 / 1000.0) * float(scale_p1) / 2.0
-        if metrics.get("group_center_e") is not None and metrics.get("group_center_n") is not None:
+        if l1_under_map:
+            _all_c = np.vstack([b["corners"] for b in boxes_dict.values()] + [_row_world_corners(_r) for _r in l1_under_map.values()])
+            p1_ce = 0.5 * (float(np.min(_all_c[:, 0])) + float(np.max(_all_c[:, 0])))
+            p1_cn = 0.5 * (float(np.min(_all_c[:, 1])) + float(np.max(_all_c[:, 1])))
+        elif metrics.get("group_center_e") is not None and metrics.get("group_center_n") is not None:
             p1_ce, p1_cn = float(metrics["group_center_e"]), float(metrics["group_center_n"])
         else:
             _all_c = np.vstack([b["corners"] for b in boxes_dict.values()])
@@ -331,8 +354,19 @@ def generate_a3_4panel_chart(
         ax1.set_xlim(*e_lim1); ax1.set_ylim(*n_lim1)
         plot_seabed_layer(ax1, seabed_full_xyz, e_lim1, n_lim1, False, show_contours, contour_interval, show_soundings, spot_spacing, bathy_src)
         plot_cad_background(ax1, cad_polys, is_local=False)
-
         w1_span, h1_span = max(e_lim1[1] - e_lim1[0], 1e-3), max(n_lim1[1] - n_lim1[0], 1e-3)
+        for _lb, _lr in l1_under_map.items():
+            _l1p = _row_world_corners(_lr)
+            _poly1 = mpatches.Polygon(_l1p, closed=True, facecolor=(0.82, 0.90, 0.96, 0.38), edgecolor="#64748b", linewidth=0.85, linestyle="-", zorder=2.6, clip_on=True)
+            ax1.add_patch(_poly1); _poly1.set_clip_path(ax1.patch)
+            _le, _ln = float(np.mean(_l1p[:, 0])), float(np.mean(_l1p[:, 1]))
+            _fx, _fy = (_le - e_lim1[0]) / w1_span, (_ln - n_lim1[0]) / h1_span
+            if 0.04 <= _fx <= 0.96 and 0.04 <= _fy <= 0.96 and not (_fy > 0.84 and _fx < 0.20) and not (_fy < 0.12 and _fx > 0.68):
+                _laz = (float(_lr.get("heading_deg") or _lr.get("design_brg") or 195.85) - 180.0) % 360.0
+                _lrot = ((90.0 - _laz + 90.0) % 180.0) - 90.0
+                _llbl = f"{_lb.split('_')[-1]} [{str(_lr.get('physical_tag') or '').strip()}]"
+                _tl1 = ax1.text(_le, _ln, _llbl, fontsize=3.9, fontweight="bold", color="#475569", ha="center", va="center", rotation=_lrot, zorder=2.9, clip_on=True)
+                _tl1.set_path_effects([patheffects.withStroke(linewidth=1.1, foreground="white")]); _tl1.set_clip_path(ax1.patch)
         for bid, b in boxes_dict.items():
             short_lbl = bid.split("_")[-1]
             for orow in (same_box_older if bid == loc_id else hist_groups.get(bid, [])[:-1]):
@@ -372,7 +406,8 @@ def generate_a3_4panel_chart(
         ax1.add_patch(mpatches.Rectangle((sb1_x - 0.8, sb1_y - 1.0), 6.8, 2.3, facecolor="white", edgecolor="#64748b", alpha=0.9, zorder=8, clip_on=True))
         ax1.plot([sb1_x, sb1_x + 5.0], [sb1_y, sb1_y], color="#0f172a", linewidth=2.0, zorder=9, clip_on=True)
         ax1.text(sb1_x + 2.5, sb1_y + 0.3, "0 - 5 m", fontsize=5.6, fontweight="bold", ha="center", zorder=9, clip_on=True)
-        ax1.set_title(f"PANEL 1: CROSSING ARRAY ({metrics['crossing_id']}) | 1:{scale_p1} @ A3", fontsize=7.6, fontweight="bold", pad=4)
+        _p1_ttl_x = f"{metrics['crossing_id']} + {l1_xing} AS-BUILT" if l1_under_map else metrics["crossing_id"]
+        ax1.set_title(f"PANEL 1: CROSSING ARRAY ({_p1_ttl_x}) | 1:{scale_p1} @ A3", fontsize=7.2 if l1_under_map else 7.6, fontweight="bold", pad=4)
         ax1.set_xlabel("Easting E (m, TWD97)", fontsize=6.6, fontweight="bold"); ax1.set_ylabel("Northing N (m, TWD97)", fontsize=6.6, fontweight="bold")
         ax1.tick_params(labelsize=5.8); ax1.ticklabel_format(useOffset=False, style="plain"); ax1.grid(True, linestyle=":", linewidth=0.4, color="#cbd5e1")
 
@@ -408,6 +443,17 @@ def generate_a3_4panel_chart(
 
     plot_seabed_layer(ax2, sb_p2_xyz, (-hw2, hw2), (-hh2, hh2), True, show_contours, contour_interval, show_soundings, spot_spacing, bathy_src)
     plot_cad_background(ax2, cad_polys, is_local=True, des_e=as_e_p2, des_n=as_n_p2, u_short=tb["u_short"], u_long=tb["u_long"])
+    _l1_p2_labeled = False
+    for _lb, _lr in l1_under_map.items():
+        _l1_rel = _row_world_corners(_lr) - np.array([as_e_p2, as_n_p2])
+        _l1_loc = np.column_stack([_l1_rel @ tb["u_short"], _l1_rel @ tb["u_long"]])
+        if np.any((np.abs(_l1_loc[:, 0]) <= hw2 + 3.5) & (np.abs(_l1_loc[:, 1]) <= hh2 + 3.5)):
+            _p2l1 = mpatches.Polygon(_l1_loc, closed=True, facecolor=(0.82, 0.90, 0.96, 0.18), edgecolor="#64748b", linewidth=1.0, linestyle=":", zorder=3.5, label=(f"{l1_xing} As-Built" if not _l1_p2_labeled else None), clip_on=True)
+            ax2.add_patch(_p2l1); _p2l1.set_clip_path(ax2.patch); _l1_p2_labeled = True
+            _lx2, _ly2 = float(np.mean(_l1_loc[:, 0])), float(np.mean(_l1_loc[:, 1]))
+            if abs(_lx2) <= hw2 - 0.5 and abs(_ly2) <= hh2 - 0.5 and math.hypot(_lx2, _ly2) > 0.6:
+                _t2l1 = ax2.text(_lx2, _ly2, f"L1 {_lb.split('_')[-1]} [{str(_lr.get('physical_tag') or '').strip()}]", fontsize=4.6, fontweight="bold", color="#475569", ha="center", va="center", zorder=3.8, clip_on=True)
+                _t2l1.set_path_effects([patheffects.withStroke(linewidth=1.2, foreground="white")]); _t2l1.set_clip_path(ax2.patch)
 
     z_mean = float(np.mean(z_vals))
     vmin_c, vmax_c = round(z_mean - 0.50, 2), round(z_mean + 0.50, 2)
