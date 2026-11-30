@@ -441,6 +441,16 @@ Previous Hardware Movement and Status:
           </div>
         </div>
 
+                <div class="flex flex-wrap items-center justify-between gap-2 bg-indigo-50 border border-indigo-200 rounded-lg px-4 py-2 mb-5 text-xs">
+          <div class="flex items-center gap-2 text-indigo-900">
+            <span class="font-bold">?? Shared Team Workspace:</span>
+            <span id="shared-draft-status" class="text-indigo-700">Connecting to PostgreSQL...</span>
+          </div>
+          <button type="button" onclick="saveSharedDraftToServer(true)" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1 rounded font-semibold transition">
+            ?? Save Shared Draft
+          </button>
+        </div>
+
         <!-- 4 Editable Text Sections with Per-Box AI Polish + Regenerate Buttons -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
           
@@ -521,99 +531,7 @@ Previous Hardware Movement and Status:
             </div>
             <button onclick="document.getElementById('wsr-daily-compiled').value=''" class="text-xs text-red-600 hover:underline">Clear Daily Log</button>
           </div>
-          <textarea id="wsr-daily-compiled" rows="14" oninput="onDailyLogEdited()" class="w-full border border-slate-300 rounded-lg p-3 text-xs font-mono bg-slate-50 leading-relaxed">19.10.2026 Monday
-
-Onshore-Land: Danilo Bartolome, Mateo Mollaneda, Roderick Clavel
-
-- Taichung AHDD Check Survey - Gather data of AHDD Road settlement monitoring
-
-- Taichung AHDD Survey Reports - Process report of the Taichung AHDD Road settlement report
-
-- Taichung Landside Progress Survey - Generate Sketch Drawing of Taichung Site Weekly Progress Update survey
-
-- Taichung AHDD Stake-Out/Marking - [Thruster Pit] Generate a sketch drawing showing the remarking of the previously marked sheet pile corner near the roadside, with a 0.50 m inward offset from the design location.
-
-- Taichung Landside Survey Input - Drawings - 20261017_RQ0419_Taichung Vertical Drilling Profile
-
-Marine Offshore: Daryll Enano, Mateo Mollaneda
-
-- Offshore Mainline Cross-Section - [DLS-4200] 20261019_RQ0421_Crossing A1-A3 260928 Survey Overview Diff Chart Cross Sections
-
-- Offshore Mainline Cross-Section - [DLS-4200] 20261019_RQ0422_Crossing B1-B2 260928 Survey Overview Diff Chart Cross Sections
-
-20.10.2026 Tuesday
-
-Wuqi Office: Danilo Bartolome
-
-- Taichung Office Internal Survey Reports - Process survey report of the Taichung AHDD Road settlement monitoring
-
-Onshore-Land: Danilo Bartolome, Roderick Clavel
-
-- Tunghsiao Temp Platform Stake-Out/Marking - Assist Thaitan with staking out and marking the location of their facilities area at Tunghsiao Site.
-
-- Taichung Landside Progress Survey - Generate a sketch drawing of the newly installed fence at the Taichung site near the TPC access gate.
-
-- Taichung AHDD Monitoring Survey - Gather data of the Taichung AHDD Road settlement monitoring
-
-- Tunghsiao Temp Platform Benchmark Verification - Conduct traverse levelling for the Tunghsiao platform area TBM for vertical control values and re-evaluation on TBM's interrelationship.
-
-21.10.2026 Wednesday
-
-Wuqi Office: Daryll Enano
-
-- Taichung Office Internal Coordination Meetings - Daily Stand-up Meeting
-
-Onshore-Land: Danilo Bartolome, Daryll Enano, Roderick Clavel
-
-- Taichung AHDD Monitoring Survey - Gather data of the Taichung AHDD Road settlement monitoring
-
-- Taichung AHDD Survey Reports - Generate report of the Taichung AHDD Road settlement monitoring
-
-- Taichung AHDD Progress Survey - [Crossover Pits] Monitor progress of the on-going 2.5m diameter encased Vertical Drilling activity
-
-- Tunghsiao Temp Platform External Meetings - [Microtunneling] Thaitan AHDD Coordination Meeting
-
-- Taichung AHDD Stake-Out/Marking - Stake out and mark the first vertical drilling point of the Thruster Pit, as requested by Nandu. (TH_VD_01)
-
-- Taichung AHDD Stake-Out/Marking - Stake out and mark the alignment of Pipes A and B, as requested by Jeff.
-
-- Tunghsiao Temp Platform Sketch Drawing - Generate a sketch drawing showing the layout and locations of the Thaitan facilities at the Tunghsiao site.
-
-- Taichung AHDD Stake-Out/Marking - Generate a sketch drawing showing the stake-out and marking of the Thruster Pit vertical drilling location (TH_VD-01) at the Taichung site.
-
-Marine Offshore: Daryll Enano, Mateo Mollaneda
-
-- Offshore Mainline Volume Calculation - [DLS-4200] 20261021_RQ0428_Trenching SRI Design Volume 1-5in
-
-- Offshore Subsea Crossings External Meetings - Mattress Installation Meeting
-
-22.10.2026 Thursday
-
-Onshore-Land: Roderick Clavel
-
-- Taichung AHDD Stake-Out/Marking - Generate a sketch drawing showing the stake-out and marking of the Thruster Pit vertical drilling location (TH_VD-13) at the Taichung site.
-
-- Taichung Landside Progress Survey - Update the base drawing using the latest drawings received from the Operations Team, incorporating the latest survey updates for the Tunghsiao site.
-
-23.10.2026 Friday
-
-No survey tasks logged for this date.
-
-24.10.2026 Saturday
-
-No survey tasks logged for this date.
-
-25.10.2026 Sunday
-
-Onshore-Land: Danilo Bartolome, Roderick Clavel
-
-- Taichung AHDD Monitoring Survey - Gather data of Taichung AHDD Road settlement monitoring
-
-- Taichung AHDD Survey Report - Process survey report of the Taichung AHDD Road settlement monitoring
-
-- Tunghsiao Temp Platform Survey Input - Drawings - Update the base drawing using the latest drawings received from the Operations Team, incorporating the latest survey updates for the Tunghsiao and Taichung sites.
-
-- Tunghsiao Temp Platform Survey Input - Drawings - Update the Data Controller background using the latest drawings and incorporate the latest survey updates for the Tunghsiao site.</textarea>
+          <textarea id="wsr-daily-compiled" rows="14" oninput="onDailyLogEdited()" class="w-full border border-slate-300 rounded-lg p-3 text-xs font-mono bg-slate-50 leading-relaxed"></textarea>
         </div>
       </div>
     </section>
@@ -688,27 +606,20 @@ Onshore-Land: Danilo Bartolome, Roderick Clavel
 
         <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
           <div class="px-6 py-4 border-b border-slate-200 flex justify-between items-center">
-            <h3 class="text-sm font-bold text-slate-800">Committed WSR Release History</h3>
+            <h3 class="text-sm font-bold text-slate-800">Committed WSR Release History (Shared PostgreSQL)</h3>
+            <button type="button" onclick="loadCommittedReleasesTable()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-3 py-1 rounded font-semibold transition">? Refresh</button>
           </div>
           <table class="w-full text-left border-collapse text-sm">
             <thead>
               <tr class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
                 <th class="py-3 px-6">WSR No.</th>
-                <th class="py-3 px-6">Commit Date</th>
-                <th class="py-3 px-6">Status</th>
+                <th class="py-3 px-6">Issue Date</th>
+                <th class="py-3 px-6">Committed By</th>
                 <th class="py-3 px-6 text-right">Deliverables</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-200 text-xs">
-              <tr class="bg-emerald-50/40">
-                <td class="py-3.5 px-6 font-bold text-slate-900" id="boss-wsr-id">20012-WSR-2026.42</td>
-                <td class="py-3.5 px-6" id="boss-commit-date">October 19, 2026</td>
-                <td class="py-3.5 px-6"><span class="bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full font-semibold">Committed & Signed</span></td>
-                <td class="py-3.5 px-6 text-right space-x-2">
-                  <button onclick="downloadCommittedFile('pdf')" class="bg-[#0f2c59] text-white px-3 py-1.5 rounded font-semibold hover:bg-slate-800">Download PDF</button>
-                  <button onclick="downloadCommittedFile('docx')" class="bg-slate-200 text-slate-800 px-3 py-1.5 rounded font-semibold hover:bg-slate-300">Word (.docx)</button>
-                </td>
-              </tr>
+            <tbody id="boss-releases-tbody" class="divide-y divide-slate-200 text-xs">
+              <tr><td colspan="4" class="py-4 px-6 text-slate-500">Loading committed releases from server...</td></tr>
             </tbody>
           </table>
         </div>
@@ -1967,8 +1878,8 @@ Rewrite and polish the user's draft notes for the specified WSR section into for
       const dateTop = document.getElementById('wsr-date-top').value;
       document.getElementById('preview-title').textContent = 'Weekly Survey Report — WSR ' + week;
       document.getElementById('preview-date').textContent = dateTop;
-      document.getElementById('boss-wsr-id').textContent = '20012-WSR-' + week;
-      document.getElementById('boss-commit-date').textContent = dateTop;
+      const bId = document.getElementById('boss-wsr-id'); if (bId) bId.textContent = '20012-WSR-' + week;
+      const bDt = document.getElementById('boss-commit-date'); if (bDt) bDt.textContent = dateTop;
 
       const hlList = document.getElementById('preview-highlights');
       hlList.innerHTML = '';
@@ -2032,7 +1943,7 @@ Rewrite and polish the user's draft notes for the specified WSR section into for
       if (role === 'chief') {
         regenerateAllFromDailyLog(false);
       }
-      if (role === 'boss') syncExecutivePreview();
+      if (role === 'boss') { syncExecutivePreview(); loadCommittedReleasesTable(); }
     }
 
     function cleanSurveyText(raw) {
@@ -2132,6 +2043,7 @@ Rewrite and polish the user's draft notes for the specified WSR section into for
             extractedDtrOutstanding = data.dtr_outstanding;
           }
           await runAiLogAnalyzer();
+          await saveSharedDraftToServer(false);
           alert(`Pulled ${data.closed_count || 0} Closed SurveyTasks (${data.start_date} to ${data.end_date}) & ${extractedDtrOutstanding.length} Open Actions from the DPR Database!`);
           switchTab('chief');
         } else {
@@ -2177,7 +2089,7 @@ Rewrite and polish the user's draft notes for the specified WSR section into for
       document.getElementById('raw-dump-input').value = '';
 
       await runAiLogAnalyzer();
-
+      await saveSharedDraftToServer(false);
       const weekVal = document.getElementById('wsr-week').value;
       const issueVal = document.getElementById('wsr-date-top').value;
       alert(`2-Week Context Synthesis Complete!\n\n• Baseline Previous WSR: ${parsedPrevWsrData.prev_week}\n• Current WSR Week: ${weekVal}\n• Monday Issue Date: ${issueVal}\n• Generated Highlights, Look Ahead, Outstanding Tasks & Hardware Status!`);
@@ -2299,27 +2211,192 @@ Rewrite and polish the user's draft notes for the specified WSR section into for
       switchTab('boss');
     }
 
-    function downloadCommittedFile(type) {
-      const week = document.getElementById('wsr-week').value;
-      if (isServerOnline) {
-        if (type === 'pdf' && latestGeneratedPdf) {
-          window.location.href = `${API_BASE}/download/${latestGeneratedPdf}`;
+        let committedReleasesList = [];
+
+    async function loadCommittedReleasesTable() {
+      const tbody = document.getElementById('boss-releases-tbody');
+      if (!tbody || !isServerOnline) return;
+      try {
+        const res = await fetch(API_BASE + '/api/releases');
+        const data = await res.json();
+        committedReleasesList = (data.status === 'ok' && Array.isArray(data.releases)) ? data.releases : [];
+        if (!committedReleasesList.length) {
+          tbody.innerHTML = '<tr><td colspan="4" class="py-4 px-6 text-slate-500">No committed WSR releases in PostgreSQL yet. Commit a report from Tab 4 to publish here.</td></tr>';
           return;
         }
+        const latest = committedReleasesList[0];
+        if (!latestGeneratedDocx) latestGeneratedDocx = latest.docx_filename;
+        if (!latestGeneratedPdf) latestGeneratedPdf = latest.pdf_filename;
+        const sub = document.getElementById('boss-status-subtext');
+        if (sub) sub.textContent = `Latest: ${latest.wsr_id} ? committed by ${latest.committed_by} (${latest.committed_at || latest.report_date_top})`;
+        tbody.innerHTML = committedReleasesList.map((r, idx) => `
+          <tr class="${idx === 0 ? 'bg-emerald-50/40' : 'hover:bg-slate-50'}">
+            <td class="py-3.5 px-6 font-bold text-slate-900">${escapeHtmlAttr(r.wsr_id)} ${idx === 0 ? '<span class="ml-1 text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">Latest</span>' : ''}</td>
+            <td class="py-3.5 px-6 text-slate-700">${escapeHtmlAttr(r.report_date_top || '-')}</td>
+            <td class="py-3.5 px-6"><span class="font-semibold text-slate-800">${escapeHtmlAttr(r.committed_by)}</span><div class="text-[10px] text-slate-500">${escapeHtmlAttr(r.committed_at)}</div></td>
+            <td class="py-3.5 px-6 text-right space-x-1.5 whitespace-nowrap">
+              <button type="button" onclick="loadReleaseIntoPortal('${escapeHtmlAttr(r.year_week)}')" class="bg-sky-100 text-sky-900 border border-sky-300 px-2.5 py-1.5 rounded font-semibold hover:bg-sky-200">Preview / Load</button>
+              <button type="button" onclick="downloadCommittedFile('pdf','${escapeHtmlAttr(r.pdf_filename)}')" class="bg-[#0f2c59] text-white px-3 py-1.5 rounded font-semibold hover:bg-slate-800">PDF</button>
+              <button type="button" onclick="downloadCommittedFile('docx','${escapeHtmlAttr(r.docx_filename)}')" class="bg-slate-200 text-slate-800 px-3 py-1.5 rounded font-semibold hover:bg-slate-300">Word (.docx)</button>
+            </td>
+          </tr>`).join('');
+      } catch (e) {
+        tbody.innerHTML = '<tr><td colspan="4" class="py-4 px-6 text-rose-600">Could not load release history from server.</td></tr>';
+      }
+    }
+
+    async function loadReleaseIntoPortal(week) {
+      if (!isServerOnline) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/releases/${encodeURIComponent(week)}`);
+        const data = await res.json();
+        if (data.status === 'ok' && data.payload) {
+          if (data.payload.admin_tables?.personnel?.length) { adminTablesData = data.payload.admin_tables; renderAllAdminTables(); }
+          applyDraftToStudio(data.payload, `Loaded committed WSR ${week} (by ${data.committed_by || 'Survey Team'})`);
+          latestGeneratedDocx = `20012-WSR-${week}.docx`;
+          latestGeneratedPdf = `20012-WSR-${week}.pdf`;
+          const sub = document.getElementById('boss-status-subtext');
+          if (sub) sub.textContent = `Viewing 20012-WSR-${week} ? committed by ${data.committed_by || 'Survey Team'} (${data.committed_at || ''})`;
+          document.getElementById('preview-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      } catch (e) { alert('Error loading WSR ' + week + ': ' + e); }
+    }
+
+    async function downloadCommittedFile(type, explicitFilename = null) {
+      const week = document.getElementById('wsr-week')?.value || (committedReleasesList[0]?.year_week || '');
+      if (isServerOnline) {
         if (type === 'docx') {
-          const fname = latestGeneratedDocx || `20012-WSR-${week}.docx`;
-          window.location.href = `${API_BASE}/download/${fname}`;
+          const fname = explicitFilename || latestGeneratedDocx || `20012-WSR-${week}.docx`;
+          window.location.href = `${API_BASE}/download/${encodeURIComponent(fname)}`;
+          return;
+        }
+        if (type === 'pdf') {
+          const fname = explicitFilename || latestGeneratedPdf || `20012-WSR-${week}.pdf`;
+          try {
+            const res = await fetch(`${API_BASE}/download/${encodeURIComponent(fname)}`);
+            if (res.ok && (res.headers.get('content-type') || '').includes('pdf')) {
+              const blob = await res.blob(), a = document.createElement('a');
+              a.href = URL.createObjectURL(blob); a.download = fname; a.click();
+              setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+              return;
+            }
+          } catch (e) {}
+          if (confirm('Server PDF engine (Word/LibreOffice) is unavailable on this host. Print the Executive Summary preview to PDF instead? (Word .docx download is always available.)')) window.print();
           return;
         }
       }
       window.print();
     }
 
-    renderExcelTableGrid();
-    renderImageGrid();
-    loadAiSettingsLocal();
-    loadAdminTablesOnStartup();
-    regenerateAllFromDailyLog(true);
+        function formatIsoYmd(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function initDefaultReportingDates() {
+      const today = new Date();
+      today.setHours(12, 0, 0, 0);
+      const dow = today.getDay() || 7;
+      const monOffset = (dow <= 2) ? -(dow + 6) : -(dow - 1);
+      const mon = new Date(today.getFullYear(), today.getMonth(), today.getDate() + monOffset, 12, 0, 0);
+      const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6, 12, 0, 0);
+      const issueMon = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 7, 12, 0, 0);
+      const iso = getISOWeekAndYear(sun);
+      const wkStr = `${iso.year}.${String(iso.week).padStart(2, '0')}`;
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+      setVal('db-pull-start', formatIsoYmd(mon));
+      setVal('db-pull-end', formatIsoYmd(sun));
+      setVal('log-date', formatIsoYmd(today));
+      setVal('wsr-week', wkStr);
+      setVal('wsr-date-top', formatTopDate(issueMon));
+      setVal('wsr-date-bottom', formatBottomDate(issueMon));
+    }
+
+    function collectStudioDraftPayload() {
+      const splitLines = (id) => (document.getElementById(id)?.value || '').split('\n').filter(Boolean);
+      const imagesMeta = {};
+      [...excelTableLocations, ...imageLocations].forEach(loc => {
+        const dtEl = document.getElementById(`date_${loc.id}`);
+        imagesMeta[loc.id] = { title: loc.title, category: loc.category, new_date: loc.isStaticTable ? null : (dtEl?.value || loc.lastDate || '') };
+      });
+      return {
+        year_week: document.getElementById('wsr-week')?.value || '',
+        report_date_top: document.getElementById('wsr-date-top')?.value || '',
+        report_date_bottom: document.getElementById('wsr-date-bottom')?.value || '',
+        highlights: splitLines('wsr-highlights'), look_ahead: splitLines('wsr-lookahead'),
+        outstanding_tasks: splitLines('wsr-outstanding'), hardware_status: splitLines('wsr-hardware-status'),
+        raw_daily_text: document.getElementById('wsr-daily-compiled')?.value || '',
+        admin_tables: adminTablesData, images: imagesMeta
+      };
+    }
+
+    function applyDraftToStudio(draft, statusMsg) {
+      if (!draft) return;
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== null) el.value = v; };
+      const fmtList = (arr) => Array.isArray(arr) ? arr.map((x, i) => `${i + 1}. ${String(x).replace(/^\s*\d+[\.\)]\s*/, '').trim()}`).filter(Boolean).join('\n') : String(arr || '');
+      if (draft.year_week) setVal('wsr-week', draft.year_week);
+      if (draft.report_date_top) setVal('wsr-date-top', draft.report_date_top);
+      if (draft.report_date_bottom) setVal('wsr-date-bottom', draft.report_date_bottom);
+      if (draft.raw_daily_text !== undefined) setVal('wsr-daily-compiled', draft.raw_daily_text);
+      setVal('wsr-highlights', fmtList(draft.highlights));
+      setVal('wsr-lookahead', fmtList(draft.look_ahead));
+      setVal('wsr-outstanding', fmtList(draft.outstanding_tasks));
+      setVal('wsr-hardware-status', fmtList(draft.hardware_status));
+      if (draft.images) {
+        imageLocations.forEach(loc => { if (draft.images[loc.id]?.new_date) loc.lastDate = draft.images[loc.id].new_date; });
+        renderImageGrid();
+      }
+      const st = document.getElementById('shared-draft-status');
+      if (st && statusMsg) st.textContent = statusMsg;
+      syncExecutivePreview();
+    }
+
+    async function saveSharedDraftToServer(showAlert = false) {
+      if (!isServerOnline) return;
+      try {
+        const res = await fetch(API_BASE + '/api/draft', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(collectStudioDraftPayload()) });
+        const data = await res.json();
+        const st = document.getElementById('shared-draft-status');
+        if (data.status === 'ok') {
+          if (st) st.textContent = `Synced to PostgreSQL by ${data.updated_by || 'Survey Team'} (${data.updated_at || 'just now'})`;
+          if (showAlert) alert('Shared WSR draft saved to PostgreSQL! All team members will see these updates on reload.');
+        }
+      } catch (e) { if (showAlert) alert('Error saving shared draft: ' + e); }
+    }
+
+    async function initWsrPortalStartup() {
+      renderExcelTableGrid();
+      renderImageGrid();
+      loadAiSettingsLocal();
+      initDefaultReportingDates();
+      await loadAdminTablesOnStartup();
+      if (isServerOnline) {
+        loadCommittedReleasesTable();
+        try {
+          const rPrev = await fetch(API_BASE + '/api/auto_load_latest_wsr');
+          const dPrev = await rPrev.json();
+          if (dPrev.status === 'ok' && dPrev.raw_text) {
+            parsePrevWsrTextClient(dPrev.raw_text, dPrev.filename);
+            if (dPrev.images) {
+              imageLocations.forEach(loc => { if (dPrev.images[loc.id]?.new_date) loc.lastDate = dPrev.images[loc.id].new_date; });
+              renderImageGrid();
+            }
+          }
+        } catch (e) {}
+        try {
+          const rDraft = await fetch(API_BASE + '/api/draft');
+          const dDraft = await rDraft.json();
+          if (dDraft.status === 'ok' && dDraft.draft) {
+            applyDraftToStudio(dDraft.draft, `Loaded shared draft (last saved by ${dDraft.updated_by || 'Survey Team'} at ${dDraft.updated_at || 'DB'})`);
+            return;
+          }
+        } catch (e) {}
+        const st = document.getElementById('shared-draft-status');
+        if (st) st.textContent = `Ready for WSR ${document.getElementById('wsr-week')?.value || ''} (no shared draft saved yet)`;
+      }
+      regenerateAllFromDailyLog(false);
+    }
+
+    initWsrPortalStartup();
   </script>
 </body>
 </html>

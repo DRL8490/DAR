@@ -46,7 +46,7 @@ s = URLSafeTimedSerializer(app.config['SECRET_KEY'])
 ADMIN_EMAILS = [
     'daryll.enano@nmdc-group.com',
     'daryll.enano@nmdc-group.com',
-    'daryll.enano@nmdc-group.com'
+    'stratos.tsavlidis@nmdc-group.com'
 ]
 
 db = SQLAlchemy(app)
@@ -68,6 +68,32 @@ class User(UserMixin, db.Model):
 class AppConfig(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     schema_data = db.Column(db.Text, default="{}") 
+
+class WsrState(db.Model):
+    __tablename__ = 'wsr_state'
+    key = db.Column(db.String(100), primary_key=True)
+    data_json = db.Column(db.Text, default="{}")
+    updated_by = db.Column(db.String(100), default="")
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+class WsrRelease(db.Model):
+    __tablename__ = 'wsr_release'
+    year_week = db.Column(db.String(20), primary_key=True)
+    report_date_top = db.Column(db.String(60), default="")
+    report_date_bottom = db.Column(db.String(60), default="")
+    docx_filename = db.Column(db.String(160), default="")
+    pdf_filename = db.Column(db.String(160), default="")
+    payload_json = db.Column(db.Text, default="{}")
+    committed_by = db.Column(db.String(100), default="")
+    committed_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+class WsrImageAsset(db.Model):
+    __tablename__ = 'wsr_image_asset'
+    img_id = db.Column(db.String(80), primary_key=True)
+    ext = db.Column(db.String(12), default=".png")
+    data_b64 = db.Column(db.Text, nullable=False)
+    updated_by = db.Column(db.String(100), default="")
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 class PresetTask(db.Model):
     id = db.Column(db.Integer, primary_key=True)
