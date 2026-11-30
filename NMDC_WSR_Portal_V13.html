@@ -564,24 +564,28 @@ Previous Hardware Movement and Status:
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6" id="excel-table-grid"></div>
       </div>
 
-      <!-- PART B: 13 SURVEY PROGRESS IMAGES & CHARTS -->
+      <!-- PART B: SURVEY VISUAL HUB PREVIEW (AUTO-INGESTED) -->
       <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
         <div class="flex flex-wrap justify-between items-center mb-4 border-b pb-4 gap-3">
           <div>
-            <span class="text-[10px] font-bold uppercase tracking-wider bg-sky-100 text-sky-800 px-2.5 py-0.5 rounded">Survey Maps & Progress Photos</span>
-            <h2 class="text-lg font-bold text-slate-800 mt-1">Weekly Survey Image & Chart Updates (13 Locations)</h2>
-            <p class="text-xs text-slate-500">Tick the box to retain last week's visuals. Untick to upload a new chart and update its survey date caption.</p>
+            <span class="text-[10px] font-bold uppercase tracking-wider bg-sky-100 text-sky-800 px-2.5 py-0.5 rounded">Survey Visual Hub &bull; Preview Only</span>
+            <h2 class="text-lg font-bold text-slate-800 mt-1">Auto-Ingested Field Charts &amp; Site Photos</h2>
+            <p class="text-xs text-slate-500">Updated by Onshore, Nearshore &amp; Offshore surveyors in Survey Visual Hub. WSR automatically ingests the latest images and dates on commit.</p>
           </div>
-          <div class="flex gap-3">
-            <button onclick="addPlaceholder()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 rounded text-sm font-bold border border-slate-300 transition">
-              + Add New Placeholder
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="syncVisualHubAssets(true)" class="bg-sky-50 hover:bg-sky-100 text-sky-800 px-3.5 py-2 rounded-lg text-sm font-bold border border-sky-300 transition">
+              &#x21BB; Sync Latest from Visual Hub
             </button>
+            <a href="/visual-hub" target="_blank" class="bg-slate-100 hover:bg-slate-200 text-slate-800 px-3.5 py-2 rounded-lg text-sm font-bold border border-slate-300 transition inline-flex items-center">
+              Open Survey Visual Hub &#x2197;
+            </a>
             <button id="btn-commit" onclick="commitReportForBoss()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-lg text-sm font-bold shadow transition">
-              ✓ Commit Final WSR (Generate Word & PDF)
+              &#x2713; Commit Final WSR (Generate Word &amp; PDF)
             </button>
           </div>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6" id="image-grid"></div>
+        <div id="visual-hub-sync-meta" class="text-xs text-slate-500 mb-3"></div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="image-grid"></div>
       </div>
     </section>
 
@@ -1805,45 +1809,61 @@ Rewrite and polish the user's draft notes for the specified WSR section into for
       });
     }
 
+    let visualHubSlots = [];
+
+    async function syncVisualHubAssets(showNotice = false) {
+      const meta = document.getElementById('visual-hub-sync-meta');
+      try {
+        const res = await fetch('/visual-hub/api/assets', { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        visualHubSlots = data.slots || [];
+        visualHubSlots.forEach(s => {
+          const hit = imageLocations.find(l => l.id === s.id);
+          if (hit && s.survey_date) hit.lastDate = s.survey_date;
+        });
+        if (meta) {
+          const c = data.counts || {};
+          meta.innerHTML = `Synced <strong>${c.ALL || visualHubSlots.length}</strong> field slots from Survey Visual Hub &bull; <span class="text-emerald-700 font-semibold">${c.FRESH || 0} updated this week</span> &bull; <span class="text-amber-700 font-semibold">${c.AGING || 0} aging/disk seed</span>`;
+        }
+        renderImageGrid();
+        if (showNotice) alert('Synced ' + visualHubSlots.length + ' latest field visuals from Survey Visual Hub.');
+      } catch (err) {
+        if (meta) meta.textContent = 'Visual Hub offline preview mode (' + err.message + ')';
+        renderImageGrid();
+      }
+    }
+
     function renderImageGrid() {
       const grid = document.getElementById('image-grid');
-      grid.innerHTML = '';
-      imageLocations.forEach((loc, index) => {
-        const card = document.createElement('div');
-        card.className = 'border border-slate-200 rounded-lg p-4 bg-slate-50 relative';
-        let deleteBtnHTML = loc.isDeletable ? `<button onclick="removePlaceholder('${loc.id}')" class="text-red-500 hover:text-red-700 text-xs font-bold ml-3">✕ Remove</button>` : '';
-        let upBtn = index > 0 ? `<button onclick="moveImage(${index}, -1)" class="text-slate-400 hover:text-slate-700 bg-white px-1.5 border rounded">▲</button>` : `<button disabled class="text-slate-200 bg-white px-1.5 border rounded cursor-not-allowed">▲</button>`;
-        let downBtn = index < imageLocations.length - 1 ? `<button onclick="moveImage(${index}, 1)" class="text-slate-400 hover:text-slate-700 bg-white px-1.5 border rounded">▼</button>` : `<button disabled class="text-slate-200 bg-white px-1.5 border rounded cursor-not-allowed">▼</button>`;
-
-        card.innerHTML = `
-          <div class="flex justify-between items-start mb-2">
+      if (!grid) return;
+      const list = visualHubSlots.length ? visualHubSlots : imageLocations.map(l => ({
+        id: l.id, title: l.title, scope: l.category, survey_date: l.lastDate || '', has_date: true,
+        updated_by: '', updated_at: '', freshness_code: 'disk_seed', freshness_label: 'Offline', has_image: false, image_url: '', is_custom: false
+      }));
+      grid.innerHTML = list.map(s => {
+        const bCls = s.freshness_code === 'fresh' ? 'bg-emerald-100 text-emerald-800' : (s.freshness_code === 'empty' ? 'bg-slate-200 text-slate-600' : 'bg-amber-100 text-amber-800');
+        const imgHtml = s.has_image
+          ? `<img src="${s.image_url}" alt="${s.title}" class="w-full h-36 object-contain bg-slate-900 rounded mb-2" loading="lazy">`
+          : `<div class="w-full h-36 bg-slate-100 border border-dashed border-slate-300 rounded mb-2 flex items-center justify-center text-xs text-slate-400">No image uploaded</div>`;
+        const who = s.updated_by ? `Updated by <strong>${s.updated_by}</strong>${s.updated_at ? ' &bull; ' + s.updated_at : ''}` : 'Managed in Survey Visual Hub';
+        return `<div class="border border-slate-200 rounded-lg p-3 bg-slate-50 flex flex-col">
+          <div class="flex justify-between items-start gap-2 mb-1.5">
             <div>
-              <span class="text-[10px] font-bold text-sky-600 bg-sky-100 px-2 py-0.5 rounded uppercase">${loc.category}</span>
-              <h3 class="text-sm font-bold text-slate-800 mt-1">${loc.title} <span class="text-[10px] font-mono text-slate-400 font-normal">({{ ${loc.id} }})</span></h3>
+              <span class="text-[10px] font-bold text-sky-700 bg-sky-100 px-2 py-0.5 rounded uppercase">${s.scope}</span>
+              ${s.is_custom ? '<span class="text-[10px] font-bold text-violet-700 bg-violet-100 px-1.5 py-0.5 rounded uppercase ml-1">CUSTOM</span>' : ''}
+              <h3 class="text-xs font-bold text-slate-800 mt-1">${s.title}</h3>
+              <span class="text-[10px] font-mono text-slate-400">{{ ${s.id} }}</span>
             </div>
-            <div class="flex items-center space-x-1">${upBtn}${downBtn}${deleteBtnHTML}</div>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${bCls}">${s.freshness_label}</span>
           </div>
-          <div class="mb-3">
-            <label class="flex items-center space-x-2 text-xs font-semibold text-slate-700 cursor-pointer">
-              <input type="checkbox" id="cb_${loc.id}" checked class="form-checkbox text-sky-600 rounded" onchange="toggleUpload('${loc.id}')">
-              <span>No update this week (Keep existing image & date)</span>
-            </label>
-            <p class="text-[10px] text-slate-400 mt-0.5 ml-5">Currently showing: ${loc.lastDate}</p>
-          </div>
-          <div id="inputs_${loc.id}" class="hidden space-y-3 p-3 bg-white border border-sky-200 rounded">
-            <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">New Survey Date / Caption</label>
-              <input type="text" id="date_${loc.id}" value="${loc.lastDate}" class="w-full border border-slate-300 rounded px-2 py-1 text-xs">
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Upload New Image / Chart</label>
-              <input type="file" id="file_${loc.id}" accept="image/*" class="w-full text-xs file:mr-4 file:py-1 file:px-2 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100">
-            </div>
-          </div>
-        `;
-        grid.appendChild(card);
-      });
+          ${imgHtml}
+          <div class="text-[11px] text-slate-700">Date: <strong>${s.survey_date || '?'}</strong></div>
+          <div class="text-[10px] text-slate-500 mt-0.5">${who}</div>
+        </div>`;
+      }).join('');
     }
+    window.addEventListener('DOMContentLoaded', () => syncVisualHubAssets(false));
 
     function toggleUpload(id) {
       document.getElementById(`inputs_${id}`).classList.toggle('hidden', document.getElementById(`cb_${id}`).checked);
@@ -2157,22 +2177,22 @@ Rewrite and polish the user's draft notes for the specified WSR section into for
         images: {}
       };
 
-      const allLocations = [...excelTableLocations, ...imageLocations];
-      for (const loc of allLocations) {
-        const noUpdate = document.getElementById(`cb_${loc.id}`).checked;
+      for (const loc of excelTableLocations) {
+        const cbEl = document.getElementById(`cb_${loc.id}`);
+        const noUpdate = cbEl ? cbEl.checked : true;
         const fileEl = document.getElementById(`file_${loc.id}`);
         let b64 = null;
-        if (!noUpdate && fileEl && fileEl.files[0]) {
-          b64 = await readFileAsBase64(fileEl.files[0]);
-        }
-        const dateEl = document.getElementById(`date_${loc.id}`);
+        if (!noUpdate && fileEl && fileEl.files[0]) b64 = await readFileAsBase64(fileEl.files[0]);
         payload.images[loc.id] = {
-          title: loc.title,
-          category: loc.category,
-          keep_old: noUpdate,
-          new_date: loc.isStaticTable ? null : (noUpdate ? loc.lastDate : (dateEl?.value || loc.lastDate)),
-          new_filename: (!noUpdate && fileEl?.files[0]) ? fileEl.files[0].name : null,
-          file_base64: b64
+          title: loc.title, category: loc.category, keep_old: noUpdate,
+          new_date: null, new_filename: (!noUpdate && fileEl?.files[0]) ? fileEl.files[0].name : null, file_base64: b64
+        };
+      }
+      const fieldSources = visualHubSlots.length ? visualHubSlots : imageLocations.map(l => ({ id: l.id, title: l.title, scope: l.category, survey_date: l.lastDate }));
+      for (const s of fieldSources) {
+        payload.images[s.id] = {
+          title: s.title, category: s.scope || 'ONSHORE', keep_old: true,
+          new_date: s.survey_date || '', new_filename: null, file_base64: null
         };
       }
 

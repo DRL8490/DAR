@@ -18,6 +18,8 @@ from itsdangerous import URLSafeTimedSerializer
 app = Flask(__name__)
 from wsr_blueprint import wsr_bp
 app.register_blueprint(wsr_bp)
+from visual_hub_blueprint import visual_hub_bp
+app.register_blueprint(visual_hub_bp)
 
 db_url = os.environ.get('DATABASE_URL', 'sqlite:///./survey_data.db')
 if db_url.startswith("postgres://"):
@@ -91,9 +93,15 @@ class WsrImageAsset(db.Model):
     __tablename__ = 'wsr_image_asset'
     img_id = db.Column(db.String(80), primary_key=True)
     ext = db.Column(db.String(12), default=".png")
-    data_b64 = db.Column(db.Text, nullable=False)
+    data_b64 = db.Column(db.Text, nullable=False, default="")
     updated_by = db.Column(db.String(100), default="")
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    survey_date = db.Column(db.String(64), default="")
+    scope = db.Column(db.String(32), default="")
+    title = db.Column(db.String(200), default="")
+    mime_type = db.Column(db.String(64), default="")
+    file_size_kb = db.Column(db.Integer, default=0)
+    is_custom = db.Column(db.Boolean, default=False)
 
 class PresetTask(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -1166,7 +1174,13 @@ with app.app_context():
         'ALTER TABLE "user" ADD COLUMN is_active BOOLEAN DEFAULT TRUE',
         'ALTER TABLE "user" ADD COLUMN is_admin BOOLEAN DEFAULT FALSE',
         'ALTER TABLE survey_task ADD COLUMN is_urgent BOOLEAN DEFAULT FALSE',
-        'ALTER TABLE "user" ADD COLUMN is_approved BOOLEAN DEFAULT TRUE'
+        'ALTER TABLE "user" ADD COLUMN is_approved BOOLEAN DEFAULT TRUE',
+        "ALTER TABLE wsr_image_asset ADD COLUMN survey_date VARCHAR(64) DEFAULT ''",
+        "ALTER TABLE wsr_image_asset ADD COLUMN scope VARCHAR(32) DEFAULT ''",
+        "ALTER TABLE wsr_image_asset ADD COLUMN title VARCHAR(200) DEFAULT ''",
+        "ALTER TABLE wsr_image_asset ADD COLUMN mime_type VARCHAR(64) DEFAULT ''",
+        "ALTER TABLE wsr_image_asset ADD COLUMN file_size_kb INTEGER DEFAULT 0",
+        "ALTER TABLE wsr_image_asset ADD COLUMN is_custom BOOLEAN DEFAULT FALSE"
     ]:
         try:
             db.session.execute(text(stmt))

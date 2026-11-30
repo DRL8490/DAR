@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Survey Visual Hub ? NMDC P2913</title>
+<style>
+  :root { --navy:#0b2e4c; --blue:#1d4ed8; --bg:#f1f5f9; --card:#ffffff; --border:#cbd5e1; --text:#0f172a; --muted:#64748b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  .topbar { background:linear-gradient(90deg,#0b2e4c,#13426b); color:#fff; padding:14px 22px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; }
+  .brand h1 { margin:0; font-size:19px; letter-spacing:.2px; }
+  .brand small { color:#bae6fd; font-size:12px; }
+  .nav-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  .btn { border:1px solid transparent; border-radius:7px; padding:7px 12px; font-size:12.5px; font-weight:600; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; gap:5px; }
+  .btn-ghost { background:rgba(255,255,255,.12); color:#fff; border-color:rgba(255,255,255,.25); }
+  .btn-ghost:hover { background:rgba(255,255,255,.22); }
+  .btn-accent { background:#10b981; color:#fff; }
+  .btn-accent:hover { background:#059669; }
+  .btn-primary { background:var(--blue); color:#fff; }
+  .btn-primary:hover { background:#1e40af; }
+  .btn-danger { background:#fee2e2; color:#b91c1c; border-color:#fecaca; }
+  .btn-sm { padding:5px 9px; font-size:12px; }
+  .wrap { max-width:1420px; margin:0 auto; padding:18px 20px 44px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin-bottom:14px; }
+  .stat { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:11px 14px; }
+  .stat .lbl { font-size:11px; text-transform:uppercase; color:var(--muted); font-weight:700; }
+  .stat .val { font-size:22px; font-weight:800; margin-top:2px; }
+  .toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:16px; }
+  .tabs { display:flex; flex-wrap:wrap; gap:6px; }
+  .tab { background:#fff; border:1px solid var(--border); color:#334155; padding:7px 13px; border-radius:999px; font-size:12.5px; font-weight:700; cursor:pointer; }
+  .tab.active { background:var(--navy); color:#fff; border-color:var(--navy); }
+  .search { padding:8px 12px; border:1px solid var(--border); border-radius:8px; min-width:240px; font-size:13px; background:#fff; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:15px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:11px; overflow:hidden; display:flex; flex-direction:column; box-shadow:0 1px 3px rgba(15,23,42,.06); }
+  .card-head { padding:11px 13px 8px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+  .card-title { font-size:14px; font-weight:700; margin:2px 0; line-height:1.25; }
+  .slot-id { font-family:ui-monospace,Consolas,monospace; font-size:11px; color:#475569; background:#f1f5f9; padding:2px 6px; border-radius:4px; }
+  .badge { font-size:10.5px; font-weight:700; padding:3px 7px; border-radius:999px; white-space:nowrap; }
+  .b-fresh { background:#dcfce7; color:#166534; }
+  .b-aging, .b-disk_seed { background:#fef3c7; color:#92400e; }
+  .b-empty { background:#e2e8f0; color:#475569; }
+  .b-scope { background:#dbeafe; color:#1e40af; font-size:10px; }
+  .thumb-box { height:185px; background:#0f172a; display:flex; align-items:center; justify-content:center; cursor:pointer; position:relative; overflow:hidden; }
+  .thumb-box img { width:100%; height:100%; object-fit:contain; }
+  .thumb-empty { color:#94a3b8; font-size:12.5px; }
+  .card-body { padding:11px 13px 13px; display:flex; flex-direction:column; gap:8px; flex:1; }
+  .meta { font-size:11.5px; color:var(--muted); display:flex; justify-content:space-between; gap:6px; flex-wrap:wrap; }
+  .field-row { display:flex; flex-direction:column; gap:3px; }
+  .field-row label { font-size:11px; font-weight:700; color:#475569; }
+  .field-row input[type=text], .field-row input[type=file], .field-row select { width:100%; padding:6px 8px; border:1px solid var(--border); border-radius:6px; font-size:12.5px; background:#fff; }
+  .card-actions { display:flex; gap:6px; margin-top:auto; padding-top:4px; }
+  .modal-bg { position:fixed; inset:0; background:rgba(15,23,42,.68); display:none; align-items:center; justify-content:center; z-index:50; padding:16px; }
+  .modal-bg.open { display:flex; }
+  .modal { background:#fff; border-radius:12px; width:100%; max-width:460px; padding:18px; box-shadow:0 20px 45px rgba(0,0,0,.3); }
+  .modal h3 { margin:0 0 12px; font-size:16px; }
+  .lightbox img { max-width:92vw; max-height:84vh; border-radius:8px; background:#000; }
+  .toast { position:fixed; right:18px; bottom:18px; background:#0f172a; color:#fff; padding:10px 14px; border-radius:8px; font-size:13px; font-weight:600; display:none; z-index:60; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <h1>Survey Visual Hub</h1>
+    <small>NMDC Project 20012 / Taiwan P2913 &bull; Delegated Field Charts &amp; Site Photos (WSR Auto-Ingest)</small>
+  </div>
+  <div class="nav-actions">
+    <span style="font-size:12px;color:#cbd5e1;">Signed in: <strong>{{ user.name if user else 'Surveyor' }}</strong></span>
+    <button type="button" class="btn btn-accent" id="btnOpenAdd">+ Add Slot</button>
+    <a href="/" class="btn btn-ghost">DPR Dashboard</a>
+    <a href="/reports" class="btn btn-ghost">Reports Hub</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="stats">
+    <div class="stat"><div class="lbl">Field Visual Slots</div><div class="val" id="stAll">--</div></div>
+    <div class="stat"><div class="lbl">Updated This Week</div><div class="val" style="color:#15803d;" id="stFresh">--</div></div>
+    <div class="stat"><div class="lbl">Aging / Disk Seed</div><div class="val" style="color:#b45309;" id="stAging">--</div></div>
+    <div class="stat"><div class="lbl">Missing Image</div><div class="val" style="color:#475569;" id="stEmpty">--</div></div>
+  </section>
+
+  <section class="toolbar">
+    <div class="tabs" id="scopeTabs">
+      <button type="button" class="tab active" data-scope="ALL">All (<span id="cntALL">0</span>)</button>
+      <button type="button" class="tab" data-scope="ONSHORE">Onshore (<span id="cntONSHORE">0</span>)</button>
+      <button type="button" class="tab" data-scope="NEARSHORE">Nearshore (<span id="cntNEARSHORE">0</span>)</button>
+      <button type="button" class="tab" data-scope="OFFSHORE">Offshore (<span id="cntOFFSHORE">0</span>)</button>
+    </div>
+    <input type="text" id="searchBox" class="search" placeholder="Filter by title, slot ID, or updater...">
+  </section>
+
+  <section id="slotGrid" class="grid"><div style="color:#64748b;">Loading field visuals...</div></section>
+</main>
+
+<div class="modal-bg" id="addModal">
+  <div class="modal">
+    <h3>Add Custom Field Visual Slot</h3>
+    <form id="addSlotForm" style="display:flex;flex-direction:column;gap:10px;">
+      <div class="field-row"><label>Slot Title *</label><input type="text" id="newTitle" required placeholder="e.g., Trench 4 Post-Dredge Chart"></div>
+      <div class="field-row"><label>Scope *</label><select id="newScope"><option value="ONSHORE">Onshore</option><option value="NEARSHORE">Nearshore</option><option value="OFFSHORE">Offshore</option></select></div>
+      <div class="field-row"><label>Survey Date / Caption</label><input type="text" id="newDate" placeholder="e.g., 2026-November-30"></div>
+      <div class="field-row"><label>Initial Image (optional)</label><input type="file" id="newFile" accept="image/png,image/jpeg,image/webp"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+        <button type="button" class="btn" id="btnCloseAdd" style="border-color:#cbd5e1;">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Slot</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-bg lightbox" id="lightbox" onclick="this.classList.remove('open')">
+  <img id="lightboxImg" src="" alt="Full preview">
+</div>
+<div class="toast" id="toast"></div>
+
+<!-- VISUAL_HUB_SCRIPT_ANCHOR -->
+{% raw %}<script>
+let allSlots = [];
+let activeScope = "ALL";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+
+function showToast(msg, isErr) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.style.background = isErr ? "#b91c1c" : "#0f172a";
+  t.style.display = "block";
+  clearTimeout(window._toastT);
+  window._toastT = setTimeout(() => { t.style.display = "none"; }, 3000);
+}
+
+function openLightbox(url) {
+  if (!url) return;
+  $("lightboxImg").src = url;
+  $("lightbox").classList.add("open");
+}
+
+function updateStats(counts) {
+  $("stAll").textContent = counts.ALL ?? 0;
+  $("stFresh").textContent = counts.FRESH ?? 0;
+  $("stAging").textContent = counts.AGING ?? 0;
+  $("stEmpty").textContent = counts.EMPTY ?? 0;
+  ["ALL", "ONSHORE", "NEARSHORE", "OFFSHORE"].forEach((k) => {
+    const el = $("cnt" + k);
+    if (el) el.textContent = counts[k] ?? 0;
+  });
+}
+
+function renderGrid() {
+  const q = ($("searchBox").value || "").trim().toLowerCase();
+  const list = allSlots.filter((s) => {
+    if (activeScope !== "ALL" && s.scope !== activeScope) return false;
+    if (!q) return true;
+    return [s.title, s.id, s.updated_by, s.survey_date, s.scope].join(" ").toLowerCase().includes(q);
+  });
+  const grid = $("slotGrid");
+  if (!list.length) {
+    grid.innerHTML = '<div style="color:#64748b;grid-column:1/-1;padding:24px 0;">No visual slots match this filter.</div>';
+    return;
+  }
+  grid.innerHTML = list.map((s) => {
+    const thumb = s.has_image
+      ? `<img src="${esc(s.image_url)}" alt="${esc(s.title)}" loading="lazy">`
+      : `<div class="thumb-empty">No image uploaded yet</div>`;
+    const who = s.updated_by ? `Updated by <strong>${esc(s.updated_by)}</strong>${s.updated_at ? " &bull; " + esc(s.updated_at) : ""}` : "Not yet updated in Hub";
+    const delBtn = s.is_custom ? `<button type="button" class="btn btn-danger btn-sm" data-del="${esc(s.id)}">Delete</button>` : "";
+    const dateInput = s.has_date
+      ? `<div class="field-row"><label>Survey Date / Caption</label><input type="text" data-date="${esc(s.id)}" value="${esc(s.survey_date)}" placeholder="e.g., 2026-November-30"></div>`
+      : "";
+    return `<article class="card" data-card="${esc(s.id)}">
+      <div class="card-head">
+        <div>
+          <span class="badge b-scope">${esc(s.scope)}</span>${s.is_custom ? ' <span class="badge" style="background:#ede9fe;color:#5b21b6;font-size:10px;">CUSTOM</span>' : ""}
+          <div class="card-title">${esc(s.title)}</div>
+          <span class="slot-id">{{ ${esc(s.id)} }}</span>
+        </div>
+        <span class="badge b-${esc(s.freshness_code)}">${esc(s.freshness_label)}</span>
+      </div>
+      <div class="thumb-box" data-preview="${esc(s.image_url)}">${thumb}</div>
+      <div class="card-body">
+        <div class="meta"><span>${who}</span><span>${s.file_size_kb ? s.file_size_kb + " KB" : ""}</span></div>
+        ${dateInput}
+        <div class="field-row"><label>Replace Image (PNG / JPG / WEBP)</label><input type="file" data-file="${esc(s.id)}" accept="image/png,image/jpeg,image/webp"></div>
+        <div class="card-actions">
+          <button type="button" class="btn btn-primary btn-sm" style="flex:1;" data-save="${esc(s.id)}">Save Update</button>
+          ${delBtn}
+        </div>
+      </div>
+    </article>`;
+  }).join("");
+}
+
+async function loadAssets() {
+  const res = await fetch("/visual-hub/api/assets", { cache: "no-store" });
+  if (!res.ok) throw new Error("Failed to load visual hub assets");
+  const data = await res.json();
+  allSlots = data.slots || [];
+  updateStats(data.counts || {});
+  renderGrid();
+}
+
+async function saveSlot(imgId, btn) {
+  const fd = new FormData();
+  const dInp = document.querySelector(`[data-date="${imgId}"]`);
+  const fInp = document.querySelector(`[data-file="${imgId}"]`);
+  if (dInp) fd.append("survey_date", dInp.value.trim());
+  if (fInp && fInp.files && fInp.files[0]) fd.append("file", fInp.files[0]);
+  btn.disabled = true; btn.textContent = "Saving...";
+  try {
+    const res = await fetch(`/visual-hub/api/upload/${encodeURIComponent(imgId)}`, { method: "POST", body: fd });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || "Save failed");
+    await loadAssets();
+    showToast(`Saved ${imgId} (${data.slot.file_size_kb || 0} KB)`);
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    btn.disabled = false; btn.textContent = "Save Update";
+  }
+}
+
+async function deleteSlot(imgId) {
+  if (!confirm(`Delete custom slot "${imgId}" permanently?`)) return;
+  const res = await fetch(`/visual-hub/api/slots/${encodeURIComponent(imgId)}`, { method: "DELETE" });
+  const data = await res.json();
+  if (!res.ok || !data.ok) return showToast(data.error || "Delete failed", true);
+  await loadAssets();
+  showToast(`Deleted custom slot ${imgId}`);
+}
+
+$("scopeTabs").addEventListener("click", (e) => {
+  const tab = e.target.closest(".tab");
+  if (!tab) return;
+  document.querySelectorAll("#scopeTabs .tab").forEach((t) => t.classList.remove("active"));
+  tab.classList.add("active");
+  activeScope = tab.dataset.scope;
+  renderGrid();
+});
+$("searchBox").addEventListener("input", renderGrid);
+$("slotGrid").addEventListener("click", (e) => {
+  const saveBtn = e.target.closest("[data-save]");
+  if (saveBtn) return saveSlot(saveBtn.dataset.save, saveBtn);
+  const delBtn = e.target.closest("[data-del]");
+  if (delBtn) return deleteSlot(delBtn.dataset.del);
+  const prev = e.target.closest("[data-preview]");
+  if (prev && prev.dataset.preview) openLightbox(prev.dataset.preview);
+});
+$("btnOpenAdd").addEventListener("click", () => $("addModal").classList.add("open"));
+$("btnCloseAdd").addEventListener("click", () => $("addModal").classList.remove("open"));
+$("addSlotForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const fd = new FormData();
+  fd.append("title", $("newTitle").value.trim());
+  fd.append("scope", $("newScope").value);
+  fd.append("survey_date", $("newDate").value.trim());
+  if ($("newFile").files[0]) fd.append("file", $("newFile").files[0]);
+  const res = await fetch("/visual-hub/api/slots", { method: "POST", body: fd });
+  const data = await res.json();
+  if (!res.ok || !data.ok) return showToast(data.error || "Create failed", true);
+  $("addSlotForm").reset();
+  $("addModal").classList.remove("open");
+  await loadAssets();
+  showToast(`Created slot {{ ${data.slot.id} }}`);
+});
+loadAssets().catch((err) => showToast(err.message, true));
+</script>{% endraw %}
+</body>
+</html>
