@@ -1,3 +1,4 @@
+import json
 import base64, datetime, io, os, re
 from flask import Blueprint, jsonify, request, render_template, Response
 from flask_login import login_required, current_user
@@ -137,6 +138,43 @@ def _serialize_slot(slot_id, title, scope, kind, has_date, default_date, rec, is
         "has_image": has_db or has_disk, "image_url": f"/visual-hub/image/{slot_id}?v={ver}" if (has_db or has_disk) else "",
     }
 
+ORDER_STATE_KEY = "visual_hub_slot_order"
+
+def _load_slot_order():
+    try:
+        import app as app_mod
+        rec = app_mod.WsrState.query.filter_by(key=ORDER_STATE_KEY).first()
+        if rec and rec.data_json:
+            arr = json.loads(rec.data_json)
+            if isinstance(arr, list):
+                return [str(x).strip() for x in arr if str(x).strip()]
+    except Exception:
+        pass
+    return []
+
+def _save_slot_order(order_list):
+    import app as app_mod
+    db, WsrState = app_mod.db, app_mod.WsrState
+    now, actor = datetime.datetime.utcnow(), _actor_name()
+    rec = WsrState.query.filter_by(key=ORDER_STATE_KEY).first()
+    if order_list is None:
+        if rec:
+            db.session.delete(rec)
+            db.session.commit()
+        return
+    clean, seen = [], set()
+    for x in order_list:
+        s = str(x or "").strip()
+        if s and (not is_excel_table_slot(s)) and (s not in seen):
+            seen.add(s)
+            clean.append(s)
+    payload = json.dumps(clean)
+    if not rec:
+        db.session.add(WsrState(key=ORDER_STATE_KEY, data_json=payload, updated_by=actor, updated_at=now))
+    else:
+        rec.data_json, rec.updated_by, rec.updated_at = payload, actor, now
+    db.session.commit()
+
 def list_visual_hub_assets():
     _, WsrImageAsset = _db_models()
     recs = {r.img_id: r for r in WsrImageAsset.query.all() if not is_excel_table_slot(r.img_id)}
@@ -150,6 +188,12 @@ def list_visual_hub_assets():
         if r.is_custom or (r.scope in ALLOWED_SCOPES):
             sc = r.scope if r.scope in ALLOWED_SCOPES else "ONSHORE"
             items.append(_serialize_slot(r.img_id, r.title or r.img_id, sc, "chart", True, "", r, True))
+    saved_order = _load_slot_order()
+    if saved_order:
+        rank = {sid: idx for idx, sid in enumerate(saved_order)}
+        items = [it for _, it in sorted(enumerate(items), key=lambda pair: (rank.get(pair[1]["id"], 100000 + pair[0]), pair[0]))]
+    for idx, it in enumerate(items, 1):
+        it["order_num"] = idx
     return items
 
 @visual_hub_bp.route("", methods=["GET"])
@@ -271,3 +315,16 @@ def api_delete_slot(img_id):
             try: os.remove(p)
             except Exception: pass
     return jsonify({"ok": True, "deleted": img_id})
+
+@visual_hub_bp.route("/api/reorder", methods=["POST"])
+@login_required
+def api_reorder_slots():
+    data = request.get_json(silent=True) or {}
+    if data.get("reset"):
+        _save_slot_order(None)
+        return jsonify({"ok": True, "slots": list_visual_hub_assets()})
+    order = data.get("order")
+    if not isinstance(order, list) or not order:
+        return jsonify({"error": "Non-empty order list required"}), 400
+    _save_slot_order(order)
+    return jsonify({"ok": True, "slots": list_visual_hub_assets()})

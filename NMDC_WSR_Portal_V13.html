@@ -1841,7 +1841,8 @@ Rewrite and polish the user's draft notes for the specified WSR section into for
         id: l.id, title: l.title, scope: l.category, survey_date: l.lastDate || '', has_date: true,
         updated_by: '', updated_at: '', freshness_code: 'disk_seed', freshness_label: 'Offline', has_image: false, image_url: '', is_custom: false
       }));
-      grid.innerHTML = list.map(s => {
+      grid.innerHTML = list.map((s, idx) => {
+        const ord = String(s.order_num || (idx + 1)).padStart(2, '0');
         const bCls = s.freshness_code === 'fresh' ? 'bg-emerald-100 text-emerald-800' : (s.freshness_code === 'empty' ? 'bg-slate-200 text-slate-600' : 'bg-amber-100 text-amber-800');
         const imgHtml = s.has_image
           ? `<img src="${s.image_url}" alt="${s.title}" class="w-full h-36 object-contain bg-slate-900 rounded mb-2" loading="lazy">`
@@ -1850,7 +1851,7 @@ Rewrite and polish the user's draft notes for the specified WSR section into for
         return `<div class="border border-slate-200 rounded-lg p-3 bg-slate-50 flex flex-col">
           <div class="flex justify-between items-start gap-2 mb-1.5">
             <div>
-              <span class="text-[10px] font-bold text-sky-700 bg-sky-100 px-2 py-0.5 rounded uppercase">${s.scope}</span>
+              <span class="text-[10px] font-bold font-mono text-white bg-slate-800 px-1.5 py-0.5 rounded mr-1">#${ord}</span><span class="text-[10px] font-bold text-sky-700 bg-sky-100 px-2 py-0.5 rounded uppercase">${s.scope}</span>
               ${s.is_custom ? '<span class="text-[10px] font-bold text-violet-700 bg-violet-100 px-1.5 py-0.5 rounded uppercase ml-1">CUSTOM</span>' : ''}
               <h3 class="text-xs font-bold text-slate-800 mt-1">${s.title}</h3>
               <span class="text-[10px] font-mono text-slate-400">{{ ${s.id} }}</span>
