@@ -209,6 +209,19 @@ def _task_dtr_date(t):
     return None
 
 
+def _nat_sort_key(val):
+    return [int(p) if p.isdigit() else p.upper() for p in re.split(r"(\d+)", str(val or ""))]
+
+def _extract_mti_mattress_loc_id(task, desc=""):
+    raw_rem = str(getattr(task, "remarks", "") or "")
+    combined = f"{raw_rem} {desc or ''}"
+    if "mattress fix" not in combined.lower():
+        return None
+    m = re.search(r"Unit\s*#?\d+\s*:\s*([A-Za-z0-9][A-Za-z0-9_.-]+)", combined, re.I)
+    if not m:
+        m = re.search(r"Mattress\s+Fix(?:\s+Confirmed)?\s*[-:]\s*([A-Za-z0-9][A-Za-z0-9_.-]+)", combined, re.I)
+    return m.group(1).strip() if m else "UNSPECIFIED"
+
 def pull_tasks_from_db(start_str: str = "", end_str: str = ""):
     _, SurveyTask, _, fmt_fn = get_dpr_app_models()
     if not SurveyTask:
@@ -255,9 +268,14 @@ def pull_tasks_from_db(start_str: str = "", end_str: str = ""):
             elif area_s.startswith("100"): group_key = "Wuqi Office"
             elif area_s.startswith("200"): group_key = "Onshore-Land"
             else: group_key = "Marine Offshore"
-            grp = dtr_groups.setdefault(group_key, {"title": group_key, "type": group_type, "surveyors": set(), "tasks": [], "boat": boat_name})
+            grp = dtr_groups.setdefault(group_key, {"title": group_key, "type": group_type, "surveyors": set(), "tasks": [], "mattress_ids": [], "boat": boat_name})
             grp["surveyors"].update(surveyors)
-            grp["tasks"].append(task_bullet)
+            mti_loc_id = _extract_mti_mattress_loc_id(t, task_bullet)
+            if mti_loc_id:
+                if mti_loc_id not in grp["mattress_ids"]:
+                    grp["mattress_ids"].append(mti_loc_id)
+            else:
+                grp["tasks"].append(task_bullet)
 
         ordered_keys = [k for k in sort_order if k in dtr_groups] + [k for k in dtr_groups if k not in sort_order]
         lines = [f"{curr_dt.strftime('%d.%m.%Y')} {curr_dt.strftime('%A')}"]
@@ -270,6 +288,10 @@ def pull_tasks_from_db(start_str: str = "", end_str: str = ""):
                 if b["type"] == "inline": lines.append(f"\n{b['title']}: {surv_str}")
                 elif b["type"] == "hydro": lines.append(f"\n{b['title']}\nSurvey Boat: {b['boat']}\nSurveyor: {surv_str}")
                 elif b["type"] == "vessel": lines.append(f"\n{b['title']}\nSurvey Personnel: {surv_str}")
+                if b.get("mattress_ids"):
+                    m_ids = sorted(b["mattress_ids"], key=_nat_sort_key)
+                    u_lbl = "unit" if len(m_ids) == 1 else "units"
+                    lines.append(f"- Concrete Mattress Placement Confirmed ({len(m_ids)} {u_lbl}): {', '.join(m_ids)}")
                 lines.extend(f"- {tk}" for tk in b["tasks"])
         day_chunks.append("\n".join(lines))
         curr_dt += datetime.timedelta(days=1)
