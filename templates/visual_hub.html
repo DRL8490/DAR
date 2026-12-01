@@ -99,6 +99,7 @@
       <button type="button" class="tab" data-scope="OFFSHORE">Offshore (<span id="cntOFFSHORE">0</span>)</button>
     </div>
     <input type="text" id="searchBox" class="search" placeholder="Filter by title, slot ID, or updater...">
+    <button type="button" class="btn btn-sm" id="btnAutoSort" style="border-color:#0284c7;background:#f0f9ff;color:#0369a1;white-space:nowrap;font-weight:700;" title="Group all slots: Onshore, then Nearshore, then Offshore (preserves order within each scope)">&#8645; Auto-Sort by Scope</button>
     <button type="button" id="btnResetOrder" class="btn" style="border-color:#cbd5e1;background:#fff;color:#334155;white-space:nowrap;" title="Restore default WSR Master Template sequence">&#8634; Reset Order</button>
   </section>
 
@@ -383,6 +384,45 @@ function initSlotDragAndDrop() {
   }
 }
 initSlotDragAndDrop();
+
+(function initAutoSortScope() {
+  const btn = $("btnAutoSort");
+  if (!btn) return;
+  const scopeRank = { ONSHORE: 0, NEARSHORE: 1, OFFSHORE: 2 };
+  btn.addEventListener("click", async () => {
+    if (!allSlots.length) return;
+    const grouped = allSlots
+      .map((s, idx) => ({ s, idx }))
+      .sort((a, b) => {
+        const ra = scopeRank[String(a.s.scope || "").toUpperCase()] ?? 99;
+        const rb = scopeRank[String(b.s.scope || "").toUpperCase()] ?? 99;
+        return ra !== rb ? ra - rb : a.idx - b.idx;
+      })
+      .map((x) => x.s);
+    const orderIds = grouped.map((s) => s.id);
+    btn.disabled = true;
+    try {
+      const res = await fetch("/visual-hub/api/reorder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ order: orderIds })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showToast(data.error || "Auto-sort failed", true);
+        return;
+      }
+      allSlots = data.slots || grouped.map((s, i) => ({ ...s, order_num: i + 1 }));
+      renderGrid();
+      showToast("Auto-sorted: Onshore -> Nearshore -> Offshore");
+    } catch (err) {
+      showToast("Auto-sort failed: " + err.message, true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+})();
+
 </script>{% endraw %}
 </body>
 </html>
