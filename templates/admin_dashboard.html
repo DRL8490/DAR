@@ -108,8 +108,8 @@
         </div>
         <div style="display: flex; flex-direction: column; align-items: flex-end;">
             <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                <button onclick="toggleAnalytics()" class="btn-new" style="background-color: #17a2b8;">📊 Live Analytics</button>
-                <button onclick="openKpiPreviewModal()" class="btn-new" style="background-color: #6f42c1;">👁️ Preview KPI Register</button>
+                {% if has_perm('live_analytics') %}<button onclick="toggleAnalytics()" class="btn-new" style="background-color: #17a2b8;">&#128202; Live Analytics</button>{% endif %}
+                {% if has_perm('kpi_preview') %}<button onclick="openKpiPreviewModal()" class="btn-new" style="background-color: #6f42c1;">&#128065; Preview KPI Register</button>{% endif %}
                 <a href="/new_task" class="btn-new">+ Open New Task</a>
             </div>
             <span style="color: #333; font-weight: bold; margin-top: 8px;">👤 {{ name }}</span>
@@ -119,17 +119,18 @@
 
     <!-- UPGRADE CORE 1: FULL ADMIN COMMAND CENTER FOR ALL HIDDEN PAGES -->
     <div class="admin-command-bar">
-        <span class="admin-command-label">🛡️ Admin Toolkit:</span>
-        <a href="/manage_users" class="cmd-btn">👥 Manage Users & Roles</a>
-        <a href="/system_config_hidden" class="cmd-btn">⚙️ System Config</a>
-        <a href="/reports" class="cmd-btn">📊 Reports Generator</a>
-        <a href="/visual-hub" class="cmd-btn" style="border-color: #38bdf8; color: #38bdf8;">&#128444;&#65039; Image Portal</a>
-        <a href="/mti" class="cmd-btn" style="border-color: #20c997; color: #20c997;">🧱 MTI Mattress Tracker</a>
-        <a href="/archive" class="cmd-btn">🗄️ Task Archive</a>
-        <a href="/cleanup" class="cmd-btn">🧹 DB Cleanup</a>
-        <a href="/migrate" class="cmd-btn">📥 Legacy Excel Migrate</a>
-        <a href="/" class="cmd-btn" style="background: #0d6efd; border-color: #0d6efd;">🔁 User View</a>
-        <a href="/wipe_all_presets" class="cmd-btn cmd-btn-danger" onclick="return confirm('WARNING: Are you sure you want to permanently wipe ALL saved task presets across all users?');">🧨 Wipe All Presets</a>
+        <span class="admin-command-label">&#128737; Admin Toolkit:</span>
+        {% if has_perm('wsr_studio') %}<a href="/wsr" class="cmd-btn" style="border-color: #f59e0b; color: #fcd34d;">&#128221; WSR V13 Studio</a>{% endif %}
+        {% if has_perm('reports_gen') %}<a href="/reports" class="cmd-btn">&#128202; Reports Generator</a>{% endif %}
+        {% if has_perm('image_portal') %}<a href="/visual-hub" class="cmd-btn" style="border-color: #38bdf8; color: #38bdf8;">&#128444;&#65039; Image Portal</a>{% endif %}
+        {% if has_perm('mti_tracker') %}<a href="/mti" class="cmd-btn" style="border-color: #20c997; color: #20c997;">&#129521; MTI Mattress Tracker</a>{% endif %}
+        {% if has_perm('task_archive') %}<a href="/archive" class="cmd-btn">&#128452; Task Archive</a>{% endif %}
+        {% if has_perm('manage_users') %}<a href="/manage_users" class="cmd-btn cmd-btn-danger">&#128101; Manage Users &amp; Roles</a>{% endif %}
+        {% if has_perm('system_config') %}<a href="/system_config_hidden" class="cmd-btn cmd-btn-danger">&#9881; System Config</a>{% endif %}
+        {% if has_perm('db_cleanup') %}<a href="/cleanup" class="cmd-btn cmd-btn-danger">&#129529; DB Cleanup</a>{% endif %}
+        {% if has_perm('legacy_migrate') %}<a href="/migrate" class="cmd-btn cmd-btn-danger">&#128229; Legacy Excel Migrate</a>{% endif %}
+        {% if has_perm('wipe_presets') %}<a href="/wipe_all_presets" class="cmd-btn cmd-btn-danger" onclick="return confirm('WARNING: Permanently wipe ALL saved task presets across all users?');">&#129512; Wipe All Presets</a>{% endif %}
+        <a href="/" class="cmd-btn" style="background: #0d6efd; border-color: #0d6efd;">&#128257; User View</a>
     </div>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
@@ -183,7 +184,7 @@
         {% endif %}
     {% endfor %}
 
-    {% if pending_users|length > 0 %}
+    {% if has_perm('manage_users') and pending_users|length > 0 %}
     <div style="background: #fff3cd; border-left: 5px solid #ffc107; padding: 15px; margin-bottom: 20px; border-radius: 6px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
         <h4 style="margin-top: 0; margin-bottom: 10px; color: #856404;">⚠️ Pending User Approvals ({{ pending_users|length }})</h4>
         <table style="width: 100%; border-collapse: collapse; font-size: 14px;">

@@ -3,6 +3,30 @@ from flask import Blueprint, jsonify, request, render_template, Response
 from flask_login import login_required, current_user
 
 visual_hub_bp = Blueprint("visual_hub_bp", __name__, url_prefix="/visual-hub")
+
+@visual_hub_bp.before_request
+def _guard_visual_hub_capability():
+    from flask import abort, jsonify, redirect, request, url_for
+    from flask_login import current_user
+    from permissions import user_has_any_perm, user_has_perm
+    if not current_user.is_authenticated:
+        if "/api/" in request.path or request.is_json:
+            return jsonify({"status": "error", "error": "Authentication required"}), 401
+        return redirect(url_for("login", next=request.url))
+    is_wsr_preview_read = request.method == "GET" and (
+        request.path.startswith("/visual-hub/image/")
+        or request.path == "/visual-hub/api/assets"
+    )
+    allowed = (
+        user_has_any_perm(current_user, ("image_portal", "wsr_studio"))
+        if is_wsr_preview_read
+        else user_has_perm(current_user, "image_portal")
+    )
+    if not allowed:
+        if "/api/" in request.path or request.is_json:
+            return jsonify({"status": "error", "error": "Forbidden", "required": ["image_portal"]}), 403
+        abort(403)
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PERSISTENT_IMAGE_DIR = os.path.join(BASE_DIR, "assets", "current_wsr_images")
 os.makedirs(PERSISTENT_IMAGE_DIR, exist_ok=True)

@@ -34,6 +34,23 @@ except Exception:
 
 wsr_bp = Blueprint("wsr", __name__, url_prefix="/wsr")
 
+@wsr_bp.before_request
+def _guard_wsr_capability():
+    from flask import abort, current_app, jsonify, redirect, request, url_for
+    from flask_login import current_user
+    from permissions import user_has_perm
+    if "login" not in current_app.view_functions:
+        return None
+    if not current_user.is_authenticated:
+        if "/api/" in request.path or request.is_json:
+            return jsonify({"status": "error", "error": "Authentication required"}), 401
+        return redirect(url_for("login", next=request.url))
+    if not user_has_perm(current_user, "wsr_studio"):
+        if "/api/" in request.path or request.is_json:
+            return jsonify({"status": "error", "error": "Forbidden", "required": ["wsr_studio"]}), 403
+        abort(403)
+
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE_PATH = os.path.join(BASE_DIR, "WSR_Master_Template_V8.docx")
 if not os.path.exists(TEMPLATE_PATH):

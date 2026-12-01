@@ -1,136 +1,301 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Manage Users - NMDC</title>
-    <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, Arial, sans-serif; background-color: #f4f7f6; padding: 20px; margin: 0; }
-        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px; }
-        .btn-back { background-color: #0056b3; color: white; padding: 10px 15px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 13px; }
-        
-        .admin-nav { display: flex; gap: 8px; flex-wrap: wrap; background: #212529; padding: 10px 15px; border-radius: 8px; margin-bottom: 20px; align-items: center; }
-        .admin-nav span { color: #adb5bd; font-size: 12px; font-weight: bold; text-transform: uppercase; margin-right: 6px; }
-        .admin-nav a { color: #fff; background: #343a40; text-decoration: none; padding: 6px 12px; border-radius: 5px; font-size: 12px; font-weight: bold; border: 1px solid #495057; transition: all 0.2s; }
-        .admin-nav a:hover { background: #0056b3; border-color: #0056b3; }
-        .admin-nav a.active { background: #0056b3; border-color: #0dcaf0; }
-
-        table { width: 100%; border-collapse: collapse; background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
-        th, td { padding: 12px 15px; text-align: left; border-bottom: 1px solid #ddd; font-size: 14px; vertical-align: middle; }
-        th { background-color: #343a40; color: white; }
-        
-        .btn-action { color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 12px; transition: opacity 0.2s; }
-        .btn-action:hover { opacity: 0.9; }
-        .btn-make-admin { background: #6f42c1; }
-        .btn-revoke-admin { background: #6c757d; }
-        .btn-deactivate { background: #fd7e14; }
-        .btn-reactivate { background: #17a2b8; }
-        .btn-delete { background: #dc3545; }
-        
-        .role-badge { display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; }
-        .role-vip { background: #fff3cd; color: #856404; border: 1px solid #ffeeba; }
-        .role-admin { background: #e0cffc; color: #432874; border: 1px solid #d0bfff; }
-        .role-user { background: #e9ecef; color: #495057; }
-        
-        .row-deactivated { background-color: #f8f9fa; opacity: 0.6; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manage Users &amp; Access Control - NMDC</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;background:#f1f5f9;color:#0f172a;margin:0;padding:18px}
+  .topbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+  .topbar h2{margin:0;font-size:20px;color:#0f172a}
+  .btn-top{background:#0056b3;color:#fff;text-decoration:none;padding:8px 13px;border-radius:6px;font-size:12.5px;font-weight:700}
+  .btn-top.alt{background:#475569}
+  .admin-nav{display:flex;gap:7px;flex-wrap:wrap;background:#1e293b;padding:9px 12px;border-radius:8px;margin-bottom:16px;align-items:center}
+  .admin-nav span{color:#94a3b8;font-size:11.5px;font-weight:700;text-transform:uppercase;margin-right:4px}
+  .admin-nav a{color:#f8fafc;background:#334155;text-decoration:none;padding:5px 10px;border-radius:5px;font-size:12px;font-weight:600;border:1px solid #475569}
+  .admin-nav a.active,.admin-nav a:hover{background:#0056b3;border-color:#38bdf8}
+  .flash{padding:10px 14px;border-radius:6px;font-weight:600;font-size:13px;margin-bottom:12px}
+  .flash.error{background:#fee2e2;color:#991b1b;border:1px solid #fecaca}
+  .flash.success{background:#dcfce7;color:#166534;border:1px solid #bbf7d0}
+  .pending-box{background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:12px 14px;margin-bottom:16px}
+  .pending-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-top:1px solid #fde68a;font-size:13px}
+  .board{display:grid;grid-template-columns:310px 1fr;gap:16px;align-items:start}
+  @media(max-width:920px){.board{grid-template-columns:1fr}}
+  .palette{position:sticky;top:14px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:14px;box-shadow:0 2px 6px rgba(15,23,42,.06)}
+  .palette h3{margin:0 0 6px;font-size:14.5px;color:#0f172a}
+  .hint{font-size:11.5px;color:#475569;margin:0 0 10px;line-height:1.4}
+  .grp-title{font-size:11px;font-weight:800;text-transform:uppercase;color:#475569;margin:10px 0 6px;letter-spacing:.4px}
+  .grp-title.danger{color:#b91c1c}
+  .chip-bank{display:flex;flex-wrap:wrap;gap:6px}
+  .cap-chip{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border-radius:999px;font-size:12px;font-weight:700;cursor:grab;user-select:none;background:#e0f2fe;color:#075985;border:1px solid #7dd3fc;transition:transform .12s,box-shadow .12s}
+  .cap-chip:hover{transform:translateY(-1px);box-shadow:0 2px 5px rgba(2,132,199,.2)}
+  .cap-chip.danger{background:#fee2e2;color:#991b1b;border-color:#fca5a5}
+  .cap-chip.selected{outline:2px solid #0f172a;box-shadow:0 0 0 3px rgba(14,165,233,.35)}
+  .cap-chip .rm-btn{border:none;background:rgba(15,23,42,.12);color:inherit;border-radius:50%;width:16px;height:16px;line-height:15px;font-size:12px;cursor:pointer;padding:0;font-weight:800}
+  .cap-chip .rm-btn:hover{background:#dc2626;color:#fff}
+  .stamp-bar{display:flex;flex-wrap:wrap;gap:5px;padding-bottom:10px;border-bottom:1px solid #e2e8f0;margin-bottom:8px}
+  .stamp-btn{background:#f8fafc;border:1px solid #94a3b8;color:#1e293b;padding:4px 8px;border-radius:6px;font-size:11.5px;font-weight:700;cursor:pointer}
+  .stamp-btn.active{background:#0056b3;color:#fff;border-color:#0056b3}
+  .search-bar{display:flex;gap:8px;margin-bottom:12px;align-items:center}
+  .search-bar input{flex:1;padding:8px 11px;border:1px solid #cbd5e1;border-radius:7px;font-size:13px;background:#fff}
+  .cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+  .user-card{background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:13px;box-shadow:0 2px 6px rgba(15,23,42,.05);display:flex;flex-direction:column;gap:9px;transition:border-color .15s,box-shadow .15s}
+  .user-card.super{border-color:#f59e0b;background:linear-gradient(180deg,#fffbeb 0%,#fff 55%)}
+  .user-card.inactive{opacity:.65;background:#f8fafc}
+  .user-card.drag-over{border:2px dashed #0284c7;box-shadow:0 0 0 4px rgba(2,132,199,.18);background:#f0f9ff}
+  .u-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+  .u-name{font-size:15px;font-weight:800;color:#0f172a}
+  .u-email{font-size:11.5px;color:#64748b;word-break:break-all}
+  .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;white-space:nowrap}
+  .badge.super{background:#fef3c7;color:#92400e;border:1px solid #fcd34d}
+  .badge.active{background:#dcfce7;color:#166534;border:1px solid #86efac}
+  .badge.off{background:#e2e8f0;color:#475569;border:1px solid #cbd5e1}
+  .u-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .init-form{display:inline-flex;gap:4px;align-items:center}
+  .init-form input{width:54px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:4px;font-size:12px;text-transform:uppercase;font-weight:700}
+  .btn-xs{border:none;border-radius:5px;padding:4px 8px;font-size:11.5px;font-weight:700;cursor:pointer;color:#fff;background:#334155}
+  .btn-xs.warn{background:#d97706}.btn-xs.ok{background:#16a34a}.btn-xs.del{background:#dc2626}.btn-xs.stamp{background:#0284c7}
+  .drop-zone{min-height:66px;border:1.5px dashed #cbd5e1;border-radius:8px;padding:8px;background:#f8fafc;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
+  .drop-zone.locked{border-style:solid;border-color:#fde68a;background:#fffbeb;color:#92400e;font-size:12px;font-weight:600;align-items:center}
+  .empty-drop{font-size:11.5px;color:#94a3b8;font-style:italic;padding:4px}
+  .u-foot{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;border-top:1px solid #f1f5f9;padding-top:8px}
+  #toastBox{position:fixed;right:18px;bottom:18px;z-index:9999;display:flex;flex-direction:column;gap:6px}
+  .toast{background:#0f172a;color:#fff;padding:9px 14px;border-radius:7px;font-size:12.5px;font-weight:600;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+  .toast.err{background:#b91c1c}
+</style>
 </head>
 <body>
-    <div class="header">
-        <h2 style="margin: 0; color: #333;">👥 User Management & Access Control</h2>
-        <a href="/admin_dashboard" class="btn-back">⬅ Back to Admin Dashboard</a>
+<div class="topbar">
+  <h2>User Management &amp; Drag-and-Drop Access Control</h2>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    {% if has_perm('admin_board') %}<a href="/admin_dashboard" class="btn-top">&larr; Admin Dashboard</a>{% endif %}
+    <a href="/" class="btn-top alt">User View</a>
+  </div>
+</div>
+<div class="admin-nav">
+  <span>Command Center:</span>
+  {% if has_perm('admin_board') %}<a href="/admin_dashboard">Admin Board</a>{% endif %}
+  {% if has_perm('manage_users') %}<a href="/manage_users" class="active">Manage Users</a>{% endif %}
+  {% if has_perm('wsr_studio') %}<a href="/wsr">WSR V13</a>{% endif %}
+  {% if has_perm('reports_gen') %}<a href="/reports">Reports</a>{% endif %}
+  {% if has_perm('image_portal') %}<a href="/visual-hub">Image Portal</a>{% endif %}
+  {% if has_perm('mti_tracker') %}<a href="/mti">MTI Tracker</a>{% endif %}
+  {% if has_perm('system_config') %}<a href="/system_config_hidden">System Config</a>{% endif %}
+  {% if has_perm('task_archive') %}<a href="/archive">Archive</a>{% endif %}
+  {% if has_perm('db_cleanup') %}<a href="/cleanup">DB Cleanup</a>{% endif %}
+  {% if has_perm('legacy_migrate') %}<a href="/migrate">Legacy Migrate</a>{% endif %}
+</div>
+{% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}{% for cat, msg in messages %}
+  <div class="flash {{ 'error' if cat == 'error' else 'success' }}">{{ msg }}</div>
+{% endfor %}{% endif %}{% endwith %}
+{% if pending_users %}
+<div class="pending-box">
+  <strong style="color:#92400e;font-size:13px">Pending Account Approvals ({{ pending_users|length }})</strong>
+  {% for pu in pending_users %}
+  <div class="pending-row">
+    <span><strong>{{ pu.name }}</strong> ({{ pu.email }})</span>
+    <span style="display:flex;gap:6px">
+      <form action="/approve_user/{{ pu.id }}" method="POST" style="margin:0"><button class="btn-xs ok" type="submit">Approve</button></form>
+      <form action="/delete_user/{{ pu.id }}" method="POST" style="margin:0"><button class="btn-xs del" type="submit" onclick="return confirm('Reject and delete {{ pu.name }}?');">Reject</button></form>
+    </span>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+<div class="board">
+  <aside class="palette">
+    <h3>Capability Palette</h3>
+    <p class="hint">Drag any module chip onto a User Card to grant immediately. On iPad/touch: tap a chip (or Quick Stamp) to arm it, then tap a User Card.</p>
+    <div class="grp-title">Quick Stamp Bundles</div>
+    <div class="stamp-bar">
+      {% for pk, pv in QUICK_STAMP_PRESETS.items() %}
+      <button type="button" class="stamp-btn" draggable="true" data-stamp="{{ pk }}">{{ pv.label }}</button>
+      {% endfor %}
     </div>
-
-    <div class="admin-nav">
-        <span>🛡️ Admin Command Center:</span>
-        <a href="/admin_dashboard">📋 Kanban Board</a>
-        <a href="/manage_users" class="active">👥 Manage Users</a>
-        <a href="/system_config_hidden">⚙️ System Config</a>
-        <a href="/reports">📊 Reports</a>
-        <a href="/archive">🗄️ Task Archive</a>
-        <a href="/cleanup">🧹 DB Cleanup</a>
-        <a href="/migrate">📥 Legacy Excel Migrate</a>
+    {% for g_key, g_label in CAPABILITY_GROUPS %}
+    <div class="grp-title {{ 'danger' if g_key == 'system' else '' }}">{{ g_label }}</div>
+    <div class="chip-bank">
+      {% for c in CAPABILITY_REGISTRY if c.group == g_key %}
+      <span class="cap-chip {{ 'danger' if c.high_priv else '' }}" draggable="true" data-perm="{{ c.key }}">{% if c.high_priv %}&#9888; {% endif %}{{ c.label }}</span>
+      {% endfor %}
     </div>
-
-    {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-            {% for category, message in messages %}
-                <div style="padding: 12px; border-radius: 6px; font-weight: bold; margin-bottom: 15px; {% if category == 'error' %}background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb;{% else %}background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb;{% endif %}">
-                    {{ message }}
-                </div>
-            {% endfor %}
+    {% endfor %}
+  </aside>
+  <section>
+    <div class="search-bar">
+      <input type="text" id="userFilterInput" placeholder="Filter users by name or email..." oninput="filterUserCards()">
+      <span id="armedIndicator" style="font-size:12px;font-weight:700;color:#0284c7"></span>
+    </div>
+    <div class="cards-grid" id="userCardsGrid">
+      {% for u in approved_users %}
+      {% set is_sa = (u.id in super_admin_ids) %}
+      {% set u_perms = user_perms_map.get(u.id, []) %}
+      <div class="user-card {{ 'super' if is_sa else '' }} {{ 'inactive' if not u.is_active else '' }}" data-user-id="{{ u.id }}" data-search="{{ (u.name ~ ' ' ~ u.email)|lower }}" data-super="{{ '1' if is_sa else '0' }}">
+        <div class="u-head">
+          <div><div class="u-name">{{ u.name }}</div><div class="u-email">{{ u.email }}</div></div>
+          {% if is_sa %}<span class="badge super">&#9733; SUPER ADMIN</span>
+          {% elif u.is_active %}<span class="badge active">Standard &middot; Active</span>
+          {% else %}<span class="badge off">Deactivated</span>{% endif %}
+        </div>
+        <div class="u-meta">
+          <form action="/update_initials/{{ u.id }}" method="POST" class="init-form">
+            <input type="text" name="initials" value="{{ u.initials or '' }}" maxlength="6" placeholder="INIT">
+            <button type="submit" class="btn-xs">Save</button>
+          </form>
+          {% if not is_sa %}
+          <select class="quick-stamp-select" data-user-id="{{ u.id }}" style="font-size:11.5px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:5px">
+            <option value="">Quick Stamp...</option>
+            {% for pk, pv in QUICK_STAMP_PRESETS.items() %}<option value="{{ pk }}">{{ pv.label }}</option>{% endfor %}
+          </select>
+          {% endif %}
+        </div>
+        {% if is_sa %}
+        <div class="drop-zone locked">&#128274; Full Access Locked &mdash; Super Admin automatically holds all modules and cannot be demoted or stripped.</div>
+        {% else %}
+        <div class="drop-zone" data-user-id="{{ u.id }}">
+          {% if u_perms %}
+            {% for pk in u_perms %}{% set c = CAPABILITY_BY_KEY.get(pk) %}{% if c %}
+            <span class="cap-chip {{ 'danger' if c.high_priv else '' }}" data-assigned-perm="{{ pk }}">{% if c.high_priv %}&#9888; {% endif %}{{ c.label }} <button type="button" class="rm-btn" data-rm-user="{{ u.id }}" data-rm-perm="{{ pk }}" title="Revoke">&times;</button></span>
+            {% endif %}{% endfor %}
+          {% else %}
+            <span class="empty-drop">Standard user (baseline tasks only). Drop capability chips here...</span>
+          {% endif %}
+        </div>
+        <div class="u-foot">
+          <span style="font-size:11px;color:#64748b"><strong class="perm-count">{{ u_perms|length }}</strong> module(s) granted</span>
+          <span style="display:flex;gap:5px">
+            {% if u.id != current_user.id %}
+            <form action="/toggle_active/{{ u.id }}" method="POST" style="margin:0"><button type="submit" class="btn-xs {{ 'warn' if u.is_active else 'ok' }}">{{ 'Deactivate' if u.is_active else 'Reactivate' }}</button></form>
+            <form action="/delete_user/{{ u.id }}" method="POST" style="margin:0"><button type="submit" class="btn-xs del" onclick="return confirm('Permanently delete {{ u.name }}?');">Delete</button></form>
+            {% else %}<span style="font-size:11px;color:#64748b">Current session</span>{% endif %}
+          </span>
+        </div>
         {% endif %}
-    {% endwith %}
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+<div id="toastBox"></div>
+<script id="capMetaJson" type="application/json">{{ CAPABILITY_BY_KEY | tojson }}</script>
+<script>
+const CAP_META = JSON.parse(document.getElementById("capMetaJson").textContent || "{}");
+let armed = null;
 
-    {% set vip_list = ['daryll.enano@nmdc-group.com', 'daryll.enano@nmdc-group.com', 'daryll.enano@nmdc-group.com'] %}
+function showToast(msg, isErr) {
+  const box = document.getElementById("toastBox");
+  const el = document.createElement("div");
+  el.className = "toast" + (isErr ? " err" : "");
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+}
 
-    <table>
-        <tr>
-            <th>Name & Email</th>
-            <th>Initials</th>
-            <th>Role / Access Level</th>
-            <th>Account Status</th>
-            <th style="text-align: right;">Administrative Actions</th>
-        </tr>
-        {% for u in users %}
-        {% if u.is_approved %}
-        <tr class="{% if u.is_active == False %}row-deactivated{% endif %}">
-            <td>
-                <strong>{{ u.name }}</strong><br>
-                <span style="color:#666; font-size:12px;">{{ u.email }}</span>
-            </td>
-            <td>
-                <form action="/update_initials/{{ u.id }}" method="POST" style="display: flex; gap: 5px; align-items: center; margin: 0;">
-                    <input type="text" name="initials" value="{{ u.initials or '' }}" placeholder="e.g. DRL" maxlength="5" style="width: 75px; padding: 6px; border: 1px solid #ccc; border-radius: 4px; text-transform: uppercase; font-size: 13px; font-weight: bold; text-align: center;">
-                    <button type="submit" style="background: #0056b3; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold;">Save</button>
-                </form>
-            </td>
-            <td>
-                {% if u.email in vip_list %}
-                    <span class="role-badge role-vip">★ VIP SUPER-ADMIN</span>
-                {% elif u.is_admin %}
-                    <span class="role-badge role-admin">🛡️ ADMIN</span>
-                {% else %}
-                    <span class="role-badge role-user">👤 STANDARD USER</span>
-                {% endif %}
-            </td>
-            <td>
-                {% if u.is_active != False %}
-                    <span style="color: #28a745; font-weight: bold; background: #e8f5e9; padding: 3px 8px; border-radius: 12px; font-size: 12px;">Active</span>
-                {% else %}
-                    <span style="color: #dc3545; font-weight: bold; background: #fdeaea; padding: 3px 8px; border-radius: 12px; font-size: 12px;">Deactivated</span>
-                {% endif %}
-            </td>
-            <td style="text-align: right;">
-                {% if u.email not in vip_list %}
-                    
-                    <form action="/toggle_admin/{{ u.id }}" method="POST" style="display:inline; margin-right: 5px;">
-                        {% if u.is_admin %}
-                            <button type="submit" class="btn-action btn-revoke-admin" onclick="return confirm('Revoke Admin privileges from {{ u.name }}?');">Revoke Admin</button>
-                        {% else %}
-                            <button type="submit" class="btn-action btn-make-admin" onclick="return confirm('Promote {{ u.name }} to Admin? They will have full access to Admin Dashboard and hidden pages.');">🛡️ Make Admin</button>
-                        {% endif %}
-                    </form>
+function filterUserCards() {
+  const q = (document.getElementById("userFilterInput").value || "").trim().toLowerCase();
+  document.querySelectorAll(".user-card").forEach(c => {
+    c.style.display = (!q || (c.dataset.search || "").includes(q)) ? "" : "none";
+  });
+}
 
-                    <form action="/toggle_active/{{ u.id }}" method="POST" style="display:inline; margin-right: 5px;">
-                        {% if u.is_active != False %}
-                            <button type="submit" class="btn-action btn-deactivate" onclick="return confirm('Deactivate {{ u.name }}? They will be blocked from logging in.');">Deactivate</button>
-                        {% else %}
-                            <button type="submit" class="btn-action btn-reactivate">Reactivate</button>
-                        {% endif %}
-                    </form>
+function setArmed(next) {
+  document.querySelectorAll(".palette .selected, .palette .active").forEach(x => x.classList.remove("selected", "active"));
+  const ind = document.getElementById("armedIndicator");
+  if (!next || (armed && armed.type === next.type && armed.value === next.value)) {
+    armed = null;
+    ind.textContent = "";
+    return;
+  }
+  armed = next;
+  next.el.classList.add(next.type === "stamp" ? "active" : "selected");
+  ind.textContent = "Tap a User Card to " + (next.type === "stamp" ? "stamp: " : "toggle: ") + next.label;
+}
 
-                    <form action="/delete_user/{{ u.id }}" method="POST" style="display:inline;">
-                        <button type="submit" class="btn-action btn-delete" onclick="return confirm('DANGER: Permanently wipe {{ u.name }} from the database?');">Hard Delete</button>
-                    </form>
-                    
-                {% else %}
-                    <span style="color: #28a745; font-weight: bold; font-size: 12px;">★ Protected Super-Admin</span>
-                {% endif %}
-            </td>
-        </tr>
-        {% endif %}
-        {% endfor %}
-    </table>
+function renderCardPerms(card, perms) {
+  const uid = card.dataset.userId;
+  const dz = card.querySelector(".drop-zone");
+  if (!dz || dz.classList.contains("locked")) return;
+  if (!perms || !perms.length) {
+    dz.innerHTML = '<span class="empty-drop">Standard user (baseline tasks only). Drop capability chips here...</span>';
+  } else {
+    dz.innerHTML = perms.map(k => {
+      const m = CAP_META[k] || { label: k, high_priv: false };
+      const cls = m.high_priv ? "cap-chip danger" : "cap-chip";
+      const warn = m.high_priv ? "&#9888; " : "";
+      return `<span class="${cls}" data-assigned-perm="${k}">${warn}${m.label} <button type="button" class="rm-btn" data-rm-user="${uid}" data-rm-perm="${k}" title="Revoke">&times;</button></span>`;
+    }).join("");
+  }
+  const cnt = card.querySelector(".perm-count");
+  if (cnt) cnt.textContent = String((perms || []).length);
+}
+
+async function postPerm(uid, payload, card, label) {
+  try {
+    const res = await fetch(`/api/users/${uid}/permissions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok || data.status !== "ok") {
+      showToast(data.error || "Permission update blocked.", true);
+      return;
+    }
+    renderCardPerms(card, data.perms);
+    const uname = (card.querySelector(".u-name") || {}).textContent || ("User #" + uid);
+    showToast(`${uname}: ${label}`, false);
+  } catch (e) {
+    showToast("Network error saving permissions.", true);
+  }
+}
+
+document.querySelectorAll(".palette .cap-chip[data-perm]").forEach(el => {
+  el.addEventListener("dragstart", ev => ev.dataTransfer.setData("text/plain", JSON.stringify({ type: "perm", value: el.dataset.perm, label: el.textContent.trim() })));
+  el.addEventListener("click", () => setArmed({ type: "perm", value: el.dataset.perm, label: el.textContent.trim(), el }));
+});
+document.querySelectorAll(".palette .stamp-btn[data-stamp]").forEach(el => {
+  el.addEventListener("dragstart", ev => ev.dataTransfer.setData("text/plain", JSON.stringify({ type: "stamp", value: el.dataset.stamp, label: el.textContent.trim() })));
+  el.addEventListener("click", () => setArmed({ type: "stamp", value: el.dataset.stamp, label: el.textContent.trim(), el }));
+});
+
+document.querySelectorAll('.user-card[data-super="0"]').forEach(card => {
+  const uid = card.dataset.userId;
+  card.addEventListener("dragover", ev => { ev.preventDefault(); card.classList.add("drag-over"); });
+  card.addEventListener("dragleave", ev => { if (!card.contains(ev.relatedTarget)) card.classList.remove("drag-over"); });
+  card.addEventListener("drop", ev => {
+    ev.preventDefault();
+    card.classList.remove("drag-over");
+    let item = null;
+    try { item = JSON.parse(ev.dataTransfer.getData("text/plain")); } catch (e) {}
+    if (!item) return;
+    if (item.type === "perm") postPerm(uid, { action: "add", perm: item.value }, card, "granted " + item.label);
+    if (item.type === "stamp") postPerm(uid, { action: "preset", preset: item.value }, card, "stamped " + item.label);
+  });
+  card.addEventListener("click", ev => {
+    if (!armed || ev.target.closest("button,input,select,a,form")) return;
+    if (armed.type === "perm") postPerm(uid, { action: "toggle", perm: armed.value }, card, "toggled " + armed.label);
+    if (armed.type === "stamp") postPerm(uid, { action: "preset", preset: armed.value }, card, "stamped " + armed.label);
+  });
+});
+
+document.getElementById("userCardsGrid").addEventListener("click", ev => {
+  const btn = ev.target.closest(".rm-btn");
+  if (!btn) return;
+  ev.stopPropagation();
+  const card = btn.closest(".user-card");
+  const k = btn.dataset.rmPerm;
+  postPerm(btn.dataset.rmUser, { action: "remove", perm: k }, card, "revoked " + ((CAP_META[k] || {}).label || k));
+});
+document.querySelectorAll(".quick-stamp-select").forEach(sel => {
+  sel.addEventListener("change", () => {
+    if (!sel.value) return;
+    const card = sel.closest(".user-card");
+    const lbl = sel.options[sel.selectedIndex].text;
+    postPerm(sel.dataset.userId, { action: "preset", preset: sel.value }, card, "stamped " + lbl);
+    sel.value = "";
+  });
+});
+</script>
 </body>
 </html>

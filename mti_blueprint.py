@@ -1167,51 +1167,57 @@ def export_excel():
 
 # --- STEP 2: MTI MODULE USER ACCESS CONTROL ---
 def get_mti_allowed_uids():
-    from app import AppConfig, User, db, is_user_admin
-    cfg = AppConfig.query.first()
-    schema = json.loads(cfg.schema_data) if (cfg and cfg.schema_data) else {}
-    if "mti_allowed_uids" not in schema:
-        default_uids = [u.id for u in User.query.all() if is_user_admin(u) or any(k in (u.name or '').lower() for k in ('abror', 'roderick', 'daryll'))]
-        schema["mti_allowed_uids"] = default_uids
-        if cfg:
-            cfg.schema_data = json.dumps(schema)
-            db.session.commit()
-    return set(int(x) for x in schema.get("mti_allowed_uids", []))
+    from app import User
+    from permissions import user_has_perm
+    return {u.id for u in User.query.all() if user_has_perm(u, "mti_tracker")}
 
 @mti_bp.before_request
 def enforce_mti_access():
-    from app import is_user_admin
+    from flask import abort, jsonify
+    from permissions import user_has_perm
     if not current_user.is_authenticated:
-        return redirect(url_for('login'))
-    if int(current_user.id) not in get_mti_allowed_uids():
-        flash("Access Denied: Your account is not enabled for the MTI Module.", "error")
-        return redirect(url_for('dashboard'))
+        if request.is_json or request.path.endswith(("/whoami", "/setup_status", "/dpr_dates", "/user_access_list")):
+            return jsonify({"status": "error", "error": "Authentication required"}), 401
+        return redirect(url_for("login", next=request.url))
+    if not user_has_perm(current_user, "mti_tracker"):
+        if request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest":
+            return jsonify({"status": "error", "error": "Forbidden", "required": ["mti_tracker"]}), 403
+        abort(403)
 
 @mti_bp.route('/toggle_user_access', methods=['POST'])
 @login_required
 def toggle_user_access():
-    from app import AppConfig, db, is_user_admin
-    if not is_user_admin(current_user):
-        return {"ok": False}, 403
+    from app import User, db
+    from permissions import can_manage_target_user, get_user_perms, set_user_perms_json
     uid = request.form.get("user_id", type=int)
     allow = request.form.get("allow") == "true"
-    cfg = AppConfig.query.first()
-    schema = json.loads(cfg.schema_data) if (cfg and cfg.schema_data) else {}
-    allowed = set(int(x) for x in schema.get("mti_allowed_uids", get_mti_allowed_uids()))
-    allowed.add(uid) if allow else allowed.discard(uid)
-    schema["mti_allowed_uids"] = sorted(list(allowed))
-    cfg.schema_data = json.dumps(schema)
+    target = User.query.get(uid) if uid else None
+    ok, err = can_manage_target_user(current_user, target)
+    if not ok:
+        return {"ok": False, "error": err}, 403
+    perms = set(get_user_perms(target))
+    perms.add("mti_tracker") if allow else perms.discard("mti_tracker")
+    target.permissions_json = set_user_perms_json(perms)
     db.session.commit()
     return {"ok": True, "user_id": uid, "allowed": allow}
 
 @mti_bp.route('/user_access_list', methods=['GET'])
 @login_required
 def user_access_list():
-    from app import User, is_user_admin
-    if not is_user_admin(current_user):
-        return {"users": []}
-    allowed = get_mti_allowed_uids()
-    return {"users": [{"id": u.id, "name": u.name, "email": getattr(u, "email", getattr(u, "username", "")), "is_admin": is_user_admin(u), "mti": (u.id in allowed)} for u in User.query.order_by(User.id).all()]}
+    from app import User
+    from permissions import is_super_admin_user, user_has_perm
+    if not user_has_perm(current_user, "manage_users"):
+        return {"users": []}, 403
+    return {"users": [
+        {
+            "id": u.id,
+            "name": u.name,
+            "email": getattr(u, "email", getattr(u, "username", "")),
+            "is_admin": is_super_admin_user(u),
+            "mti": user_has_perm(u, "mti_tracker"),
+        }
+        for u in User.query.order_by(User.id).all()
+    ]}
 
 
 @mti_bp.route('/mobile', methods=['GET'])

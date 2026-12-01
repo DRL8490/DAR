@@ -57,6 +57,25 @@ login_manager.init_app(app)
 login_manager.login_view = 'login'
 
 # --- DATABASE MODELS ---
+from permissions import (
+    CAPABILITY_GROUPS, CAPABILITY_REGISTRY, CAPABILITY_BY_KEY,
+    QUICK_STAMP_PRESETS, is_super_admin_user, get_user_perms,
+    set_user_perms_json, user_has_perm, user_has_any_perm,
+    can_manage_target_user, require_perm, require_super_admin,
+)
+
+@app.context_processor
+def inject_permission_helpers():
+    return {
+        "has_perm": lambda k: user_has_perm(current_user, k),
+        "is_super_admin": is_super_admin_user(current_user),
+        "user_perms": get_user_perms(current_user),
+        "CAPABILITY_REGISTRY": CAPABILITY_REGISTRY,
+        "CAPABILITY_BY_KEY": CAPABILITY_BY_KEY,
+        "CAPABILITY_GROUPS": CAPABILITY_GROUPS,
+        "QUICK_STAMP_PRESETS": QUICK_STAMP_PRESETS,
+    }
+
 class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
     email = db.Column(db.String(120), unique=True, nullable=False)
@@ -66,6 +85,8 @@ class User(UserMixin, db.Model):
     is_active = db.Column(db.Boolean, default=True)    
     is_admin = db.Column(db.Boolean, default=False)
     initials = db.Column(db.String(10), nullable=True) 
+    is_super_admin = db.Column(db.Boolean, default=False)
+    permissions_json = db.Column(db.Text, default="[]")
 
 class AppConfig(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -671,9 +692,7 @@ SCOPE_BY_ID = {s["id"]: s for s in LEAN_MACRO_SCOPES}
 TASK_BY_ID = {t["id"]: t for t in LEAN_CORE_TASKS}
 
 def is_user_admin(user):
-    if not user or not getattr(user, 'is_authenticated', False):
-        return False
-    return bool(getattr(user, 'is_admin', False) or (user.email in ADMIN_EMAILS))
+    return is_super_admin_user(user)
 
 def extract_opening_remark(raw_remarks):
     """Returns only the user's opening scope details, stripping system audit trail suffixes."""
@@ -1180,7 +1199,9 @@ with app.app_context():
         "ALTER TABLE wsr_image_asset ADD COLUMN title VARCHAR(200) DEFAULT ''",
         "ALTER TABLE wsr_image_asset ADD COLUMN mime_type VARCHAR(64) DEFAULT ''",
         "ALTER TABLE wsr_image_asset ADD COLUMN file_size_kb INTEGER DEFAULT 0",
-        "ALTER TABLE wsr_image_asset ADD COLUMN is_custom BOOLEAN DEFAULT FALSE"
+        "ALTER TABLE wsr_image_asset ADD COLUMN is_custom BOOLEAN DEFAULT FALSE",
+        'ALTER TABLE "user" ADD COLUMN is_super_admin BOOLEAN DEFAULT FALSE',
+        'ALTER TABLE "user" ADD COLUMN permissions_json TEXT DEFAULT \'[]\''
     ]:
         try:
             db.session.execute(text(stmt))
@@ -1191,8 +1212,11 @@ with app.app_context():
     try:
         for vip_email in ADMIN_EMAILS:
             vip_user = User.query.filter_by(email=vip_email).first()
-            if vip_user and not vip_user.is_admin:
+            if vip_user:
+                vip_user.is_super_admin = True
                 vip_user.is_admin = True
+                vip_user.is_approved = True
+                vip_user.is_active = True
         db.session.commit()
     except Exception:
         db.session.rollback()
@@ -1342,7 +1366,7 @@ def login():
                 flash('Your account has been deactivated. Please contact an Administrator.', 'error')
                 return redirect(url_for('login'))   
             login_user(user)
-            return redirect(url_for('admin_dashboard') if is_user_admin(user) else url_for('dashboard'))
+            return redirect(url_for('admin_dashboard') if user_has_perm(user, 'admin_board') else url_for('dashboard'))
         else:
             flash('Invalid credentials.', 'error')
     return render_template('login.html')
@@ -1581,10 +1605,8 @@ def dashboard():
 
 @app.route('/admin_dashboard')
 @login_required
+@require_perm('admin_board')
 def admin_dashboard():
-    if not is_user_admin(current_user):
-        flash('Access Denied: You do not have Admin privileges.', 'error')
-        return redirect(url_for('dashboard'))
 
     session['dashboard_view'] = 'admin'
     escalate_aging_tasks()
@@ -1616,10 +1638,8 @@ def admin_dashboard():
 
 @app.route('/usage_telemetry')
 @login_required
+@require_perm('live_analytics')
 def usage_telemetry():
-    if not is_user_admin(current_user):
-        flash('Access Denied: Admins only.', 'error')
-        return redirect(url_for('dashboard'))
 
     # Filter parameters
     selected_user = request.args.get('user', '').strip()
@@ -1896,9 +1916,8 @@ def usage_telemetry():
 
 @app.route('/export_telemetry_excel')
 @login_required
+@require_perm('live_analytics')
 def export_telemetry_excel():
-    if not is_user_admin(current_user):
-        return "Unauthorized", 403
     selected_user = request.args.get('user', '').strip()
     selected_endpoint = request.args.get('endpoint', '').strip()
     query = UserActivityLog.query
@@ -1925,10 +1944,13 @@ def export_telemetry_excel():
 
 @app.route('/update_initials/<int:user_id>', methods=['POST'])
 @login_required
+@require_perm('manage_users')
 def update_initials(user_id):
-    if not is_user_admin(current_user):
-        return "Unauthorized", 403
     user = User.query.get_or_404(user_id)
+    ok, err = can_manage_target_user(current_user, user, allow_super_meta=True)
+    if not ok:
+        flash(err, 'error')
+        return redirect(url_for('manage_users'))
     user.initials = request.form.get('initials', '').strip().upper()
     db.session.commit()
     flash(f"Updated initials for {user.name} to '{user.initials}'", 'success')
@@ -1936,31 +1958,22 @@ def update_initials(user_id):
 
 @app.route('/toggle_admin/<int:user_id>', methods=['POST'])
 @login_required
+@require_perm('manage_users')
 def toggle_admin(user_id):
-    if not is_user_admin(current_user):
-        return "Unauthorized", 403
-    user = User.query.get_or_404(user_id)
-    if user.email in ADMIN_EMAILS:
-        flash('VIP Super-Admins cannot have admin privileges revoked.', 'error')
-        return redirect(url_for('manage_users'))
-    user.is_admin = not bool(getattr(user, 'is_admin', False))
-    db.session.commit()
-    flash(f"User {user.name} has been {'promoted to Admin' if user.is_admin else 'set to Standard User'}.", 'success')
+    flash('Legacy Admin toggle is retired. Use the Drag-and-Drop Capability Board below.', 'error')
     return redirect(url_for('manage_users'))
 
 @app.route('/archive')
 @login_required
+@require_perm('task_archive')
 def archive_page():
-    if not is_user_admin(current_user):
-        return redirect(url_for('dashboard'))
     archived_tasks = SurveyTask.query.filter_by(status='Archived').order_by(SurveyTask.start_time.desc()).all()
     return render_template('archive.html', tasks=archived_tasks)
 
 @app.route('/restore_task/<int:task_id>', methods=['POST'])
 @login_required
+@require_perm('task_archive')
 def restore_task(task_id):
-    if not is_user_admin(current_user):
-        return "Unauthorized", 403
     task = SurveyTask.query.get_or_404(task_id)
     task.status = 'Closed'
     restore_note = f"RESTORED FROM ARCHIVE: {datetime.utcnow().strftime('%Y-%m-%d')}"
@@ -1972,18 +1985,73 @@ def restore_task(task_id):
 
 @app.route('/manage_users')
 @login_required
+@require_perm('manage_users')
 def manage_users():
-    if not is_user_admin(current_user):
-        return redirect(url_for('dashboard'))
     users = User.query.order_by(User.name.asc()).all()
-    return render_template('manage_users.html', users=users, admin_emails=ADMIN_EMAILS)
+    super_admin_ids = {u.id for u in users if is_super_admin_user(u)}
+    users.sort(key=lambda u: (0 if u.id in super_admin_ids else 1, (u.name or '').lower()))
+    approved_users = [u for u in users if u.is_approved]
+    pending_users = [u for u in users if not u.is_approved]
+    user_perms_map = {u.id: get_user_perms(u) for u in users}
+    return render_template('manage_users.html', users=users, approved_users=approved_users, pending_users=pending_users, user_perms_map=user_perms_map, super_admin_ids=super_admin_ids, admin_emails=ADMIN_EMAILS)
+
+@app.route('/api/users/<int:user_id>/permissions', methods=['POST'])
+@login_required
+@require_perm('manage_users')
+def api_update_user_permissions(user_id):
+    target = User.query.get_or_404(user_id)
+    ok, err = can_manage_target_user(current_user, target)
+    if not ok:
+        return jsonify({'status': 'error', 'error': err}), 403
+    data = request.get_json(silent=True) or {}
+    action = (data.get('action') or '').strip().lower()
+    cur = set(get_user_perms(target))
+    if action == 'add':
+        k = (data.get('perm') or '').strip()
+        if k not in CAPABILITY_BY_KEY:
+            return jsonify({'status': 'error', 'error': 'Unknown capability'}), 400
+        cur.add(k)
+    elif action == 'remove':
+        k = (data.get('perm') or '').strip()
+        if target.id == current_user.id and k == 'manage_users':
+            return jsonify({'status': 'error', 'error': 'You cannot revoke your own Manage Users access.'}), 403
+        cur.discard(k)
+    elif action == 'toggle':
+        k = (data.get('perm') or '').strip()
+        if k not in CAPABILITY_BY_KEY:
+            return jsonify({'status': 'error', 'error': 'Unknown capability'}), 400
+        if k in cur:
+            if target.id == current_user.id and k == 'manage_users':
+                return jsonify({'status': 'error', 'error': 'You cannot revoke your own Manage Users access.'}), 403
+            cur.discard(k)
+        else:
+            cur.add(k)
+    elif action == 'preset':
+        pk = (data.get('preset') or '').strip()
+        if pk not in QUICK_STAMP_PRESETS:
+            return jsonify({'status': 'error', 'error': 'Unknown preset'}), 400
+        cur = set(QUICK_STAMP_PRESETS[pk]['perms'])
+        if target.id == current_user.id and not is_super_admin_user(current_user):
+            cur.add('manage_users')
+    elif action == 'set':
+        cur = {k for k in (data.get('perms') or []) if k in CAPABILITY_BY_KEY}
+        if target.id == current_user.id and not is_super_admin_user(current_user):
+            cur.add('manage_users')
+    else:
+        return jsonify({'status': 'error', 'error': 'Invalid action'}), 400
+    target.permissions_json = set_user_perms_json(cur)
+    db.session.commit()
+    return jsonify({'status': 'ok', 'user_id': target.id, 'perms': get_user_perms(target)})
 
 @app.route('/toggle_active/<int:user_id>', methods=['POST'])
 @login_required
+@require_perm('manage_users')
 def toggle_active(user_id):
-    if not is_user_admin(current_user):
-        return "Unauthorized", 403
     user = User.query.get_or_404(user_id)
+    ok, err = can_manage_target_user(current_user, user)
+    if not ok or user.id == current_user.id:
+        flash(err or 'You cannot deactivate your own account.', 'error')
+        return redirect(url_for('manage_users'))
     user.is_active = not getattr(user, 'is_active', True) 
     db.session.commit()
     flash(f"User {user.name} has been {'reactivated' if user.is_active else 'deactivated'}.", 'success')
@@ -1991,17 +2059,15 @@ def toggle_active(user_id):
 
 @app.route('/cleanup')
 @login_required
+@require_perm('db_cleanup')
 def cleanup_tasks():
-    if not is_user_admin(current_user):
-        return redirect(url_for('dashboard'))
     tasks = SurveyTask.query.order_by(SurveyTask.start_time.desc()).all()
     return render_template('cleanup.html', tasks=tasks)
 
 @app.route('/delete_task/<int:task_id>', methods=['POST'])
 @login_required
+@require_perm('db_cleanup')
 def delete_task(task_id):
-    if not is_user_admin(current_user):
-        return "Unauthorized", 403
     task = SurveyTask.query.get_or_404(task_id)
     assigned_str = task.assigned_to
     db.session.delete(task)
@@ -2012,21 +2078,23 @@ def delete_task(task_id):
 
 @app.route('/approve_user/<int:user_id>', methods=['POST'])
 @login_required
+@require_perm('manage_users')
 def approve_user(user_id):
-    if not is_user_admin(current_user):
-        return "Unauthorized", 403
     user = User.query.get_or_404(user_id)
     user.is_approved = True
     db.session.commit()
     flash(f'User {user.name} has been approved and can now log in.', 'success')
-    return redirect(url_for('admin_dashboard'))
+    return redirect(request.referrer or url_for('manage_users'))
 
 @app.route('/delete_user/<int:user_id>', methods=['POST'])
 @login_required
+@require_perm('manage_users')
 def delete_user(user_id):
-    if not is_user_admin(current_user):
-        return "Unauthorized", 403
     user = User.query.get_or_404(user_id)
+    ok, err = can_manage_target_user(current_user, user)
+    if not ok or user.id == current_user.id:
+        flash(err or 'You cannot delete your own account.', 'error')
+        return redirect(request.referrer or url_for('manage_users'))
     db.session.delete(user)
     db.session.commit()
     flash(f'User {user.name} has been rejected and deleted.', 'success')
@@ -2034,9 +2102,8 @@ def delete_user(user_id):
 
 @app.route('/migrate', methods=['GET', 'POST'])
 @login_required
+@require_perm('legacy_migrate')
 def migrate_data():
-    if not is_user_admin(current_user):
-        return redirect(url_for('dashboard'))
     if request.method == 'POST':
         file = request.files.get('excel_file')
         if not file or not file.filename.endswith(('.xlsx', '.xls')):
@@ -2109,9 +2176,8 @@ def migrate_data():
 
 @app.route('/system_config_hidden', methods=['GET', 'POST'])
 @login_required
+@require_perm('system_config')
 def hidden_config():
-    if not is_user_admin(current_user):
-        return redirect(url_for('dashboard'))
     config = AppConfig.query.first()
     master_schema = json.loads(config.schema_data) if config else {}
     for k in ["file_tree", "requestors", "activities"]:
@@ -2266,8 +2332,8 @@ def hidden_config():
 @app.route('/save_quick_chips', methods=['POST'])
 @login_required
 def save_quick_chips():
-    if not is_user_admin(current_user):
-        return jsonify({'success': False, 'message': 'Admins only.'}), 403
+    if not user_has_any_perm(current_user, ('system_config', 'admin_board')):
+        return jsonify({'success': False, 'message': 'Forbidden'}), 403
     try:
         payload = request.get_json() or {}
         chips = payload.get('chips')
@@ -2478,7 +2544,7 @@ def edit_task(task_id):
     try:
         task = SurveyTask.query.get_or_404(task_id)
         assigned_users = [name.strip() for name in task.assigned_to.split(',')] if task.assigned_to else []
-        if not is_user_admin(current_user) and current_user.name != task.surveyor_name and current_user.name not in assigned_users:
+        if not user_has_perm(current_user, 'admin_board') and current_user.name != task.surveyor_name and current_user.name not in assigned_users:
             flash('Unauthorized to edit this task.', 'error')
             return redirect(url_for('admin_dashboard') if session.get('dashboard_view') == 'admin' else url_for('dashboard'))
 
@@ -2551,7 +2617,7 @@ def ajax_update_task_status():
         task = SurveyTask.query.get_or_404(data.get('task_id'))
         new_status = data.get('new_status')
         assigned_users = [name.strip() for name in task.assigned_to.split(',')] if task.assigned_to else []
-        if not is_user_admin(current_user) and current_user.name not in assigned_users and current_user.name != task.surveyor_name:
+        if not user_has_perm(current_user, 'admin_board') and current_user.name not in assigned_users and current_user.name != task.surveyor_name:
             return jsonify({'success': False, 'message': 'Unauthorized'}), 403
         task.status = new_status
         if new_status in ['Closed', 'Canceled', 'Archived']:
@@ -2573,7 +2639,7 @@ def ajax_modal_action():
         task = SurveyTask.query.get_or_404(data.get('task_id'))
         action = data.get('action')
         assigned_users = [name.strip() for name in task.assigned_to.split(',')] if task.assigned_to else []
-        if not is_user_admin(current_user) and current_user.name not in assigned_users and current_user.name != task.surveyor_name:
+        if not user_has_perm(current_user, 'admin_board') and current_user.name not in assigned_users and current_user.name != task.surveyor_name:
             return jsonify({'success': False, 'message': 'Unauthorized'}), 403
         old_assigned = task.assigned_to
         if action == 'acknowledge':
@@ -2698,11 +2764,13 @@ if "dpr_adhoc" not in app.blueprints:
 
 @app.route('/reports')
 @login_required
+@require_perm('reports_gen')
 def reports():
     return render_template('reports.html')
 
 @app.route('/api/preview_kpi', methods=['GET'])
 @login_required
+@require_perm('kpi_preview', 'reports_gen')
 def api_preview_kpi():
     try:
         kpi_month = request.args.get('kpi_month', '').strip()
@@ -2714,6 +2782,7 @@ def api_preview_kpi():
 
 @app.route('/generate_dtr', methods=['POST'])
 @login_required
+@require_perm('reports_gen')
 def generate_dtr():
     try:
         from copy import deepcopy
@@ -2874,6 +2943,7 @@ def generate_dtr():
 
 @app.route('/export_excel', methods=['POST'])
 @login_required
+@require_perm('kpi_preview', 'reports_gen')
 def export_excel():
     try:
         kpi_month = request.form.get('kpi_month') 
@@ -2898,9 +2968,8 @@ def export_excel():
 
 @app.route('/wipe_all_presets')
 @login_required
+@require_perm('wipe_presets')
 def wipe_all_presets():
-    if not is_user_admin(current_user):
-        return redirect(url_for('dashboard'))
     deleted_count = db.session.query(PresetTask).delete()
     db.session.commit()
     flash(f'Successfully deleted {deleted_count} old presets across all users.', 'success')
@@ -2909,7 +2978,12 @@ def wipe_all_presets():
 
 
 # --- START AUTO-PATCH: DYNAMIC LOG QUICK-PICKS + ADMIN WSR (DARYLL & ABROR) ---
-ADMIN_WSR_USERS = {"daryll", "daryll"}
+def _current_user_has_wsr_perm():
+    try:
+        from flask_login import current_user as _fl_u
+        return user_has_perm(_fl_u, "wsr_studio")
+    except Exception:
+        return False
 
 ADMIN_WSR_CHIP = {
     "label": "📊 WSR Compilation",
@@ -3042,7 +3116,7 @@ def get_dynamic_log_quick_chips(user_name: str = "Daryll", max_chips: int = 8):
                 chips.append(dict(c))
 
     # Stage 4: Role-Pinned Admin WSR Chip for Daryll and Abror ONLY
-    is_wsr_admin = any(admin_name in norm_user for admin_name in ADMIN_WSR_USERS)
+    is_wsr_admin = _current_user_has_wsr_perm()
     if is_wsr_admin:
         if not any(c.get("task_id") == "WSR_REPORT" for c in chips):
             chips.append(dict(ADMIN_WSR_CHIP))
@@ -3060,7 +3134,7 @@ def api_get_quick_picks():
     from flask import request, session, jsonify
     user = request.args.get("user") or session.get("user_name") or "Daryll"
     chips = get_dynamic_log_quick_chips(user)
-    is_admin = any(a in user.lower() for a in ADMIN_WSR_USERS)
+    is_admin = _current_user_has_wsr_perm()
     return jsonify({
         "status": "ok",
         "user": user,
@@ -3082,7 +3156,7 @@ def inject_wsr_and_quickpicks_context():
         or session.get("username")
         or "Daryll"
     )
-    is_admin = any(a in str(current_user).lower() for a in ADMIN_WSR_USERS)
+    is_admin = _current_user_has_wsr_perm()
     ctx = {
         "current_user_name": current_user,
         "is_wsr_admin": is_admin,
