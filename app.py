@@ -1629,9 +1629,60 @@ def admin_dashboard():
                     break
     return render_template('admin_dashboard.html', name=current_user.name, tasks=all_tasks, users=users, kpi_summary_json=json.dumps(months_data), initials_map=initials_map, scope_map=SCOPE_BY_CODE, macro_scopes=LEAN_MACRO_SCOPES)
 
-@app.route('/usage_telemetry')
+@app.route('/api/live_analytics', methods=['GET'])
 @login_required
 @require_perm('live_analytics')
+def api_live_analytics():
+    all_tasks = SurveyTask.query.filter(SurveyTask.status != 'Archived')         .order_by(SurveyTask.is_urgent.desc(), SurveyTask.priority.asc(), SurveyTask.start_time.desc())         .limit(300).all()
+    status_counts = {'Open': 0, 'In Progress': 0, 'Closed': 0, 'Canceled': 0}
+    opened_by_date = {}
+    closed_by_date = {}
+    for t in all_tasks:
+        st = t.status or 'Open'
+        status_counts[st] = status_counts.get(st, 0) + 1
+        s_dt = t.execution_date if t.execution_date else t.start_time
+        if s_dt:
+            sk = s_dt.strftime('%Y-%m-%d')
+            opened_by_date[sk] = opened_by_date.get(sk, 0) + 1
+        if t.status == 'Closed':
+            e_dt = t.execution_date if t.execution_date else t.end_time
+            if e_dt:
+                ek = e_dt.strftime('%Y-%m-%d')
+                closed_by_date[ek] = closed_by_date.get(ek, 0) + 1
+
+    now = datetime.utcnow()
+    months_data = []
+    for i in range(2, -1, -1):
+        m = now.month - i
+        y = now.year
+        if m <= 0:
+            m += 12
+            y -= 1
+        end_day = now.day if i == 0 else calendar.monthrange(y, m)[1]
+        months_data.append({
+            'year': y, 'month': m, 'month_name': calendar.month_name[m],
+            'end_day': end_day, 'key': f"{y}-{m:02d}", 'count': 0,
+        })
+    completed_tasks = SurveyTask.query.filter(SurveyTask.status.in_(['Closed', 'Archived'])).all()
+    for t in completed_tasks:
+        actual_dt = t.execution_date if t.execution_date else t.start_time
+        if actual_dt:
+            t_key = actual_dt.strftime('%Y-%m')
+            for md in months_data:
+                if md['key'] == t_key:
+                    md['count'] += 1
+                    break
+    return jsonify({
+        'status': 'ok',
+        'status_counts': status_counts,
+        'opened_by_date': opened_by_date,
+        'closed_by_date': closed_by_date,
+        'kpi_summary': months_data,
+    })
+
+@app.route('/usage_telemetry')
+@login_required
+@require_super_admin
 def usage_telemetry():
 
     # Filter parameters
@@ -1910,7 +1961,7 @@ def usage_telemetry():
 
 @app.route('/export_telemetry_excel')
 @login_required
-@require_perm('live_analytics')
+@require_super_admin
 def export_telemetry_excel():
     selected_user = request.args.get('user', '').strip()
     selected_endpoint = request.args.get('endpoint', '').strip()

@@ -163,7 +163,7 @@
         {% if has_perm('reports_gen') %}<a href="/reports" class="btn-secondary-nav" style="background:#ede9fe;color:#5b21b6;border-color:#c4b5fd;">&#128202; Reports Generator</a>{% endif %}
         {% if has_perm('image_portal') %}<a href="/visual-hub" class="btn-secondary-nav" style="background:#e0f2fe;color:#0369a1;border-color:#7dd3fc;">&#128444;&#65039; Image Portal</a>{% endif %}
         {% if has_perm('mti_tracker') %}<a href="/mti" class="btn-secondary-nav" style="background:#ccfbf1;color:#115e59;border-color:#5eead4;">&#129521; MTI Mattress Tracker</a>{% endif %}
-        {% if has_perm('live_analytics') %}<a href="/usage_telemetry" class="btn-secondary-nav" style="background:#cffafe;color:#155e75;border-color:#67e8f9;">&#128200; Live Analytics</a>{% endif %}
+        {% if has_perm('live_analytics') %}<button type="button" onclick="toggleUserAnalytics()" class="btn-secondary-nav" style="cursor:pointer;background:#cffafe;color:#155e75;border-color:#67e8f9;">&#128200; Live Analytics</button>{% endif %}
         {% if has_perm('kpi_preview') %}<form action="/export_excel" method="POST" style="margin:0;display:inline;"><button type="submit" class="btn-secondary-nav" style="cursor:pointer;background:#f3e8ff;color:#6b21a8;border-color:#d8b4fe;">&#128065; KPI Register (.xlsx)</button></form>{% endif %}
         {% if has_perm('task_archive') %}<a href="/archive" class="btn-secondary-nav">&#128452; Task Archive</a>{% endif %}
         {% if has_perm('manage_users') %}<a href="/manage_users" class="btn-secondary-nav" style="background:#fee2e2;color:#991b1b;border-color:#fca5a5;">&#9888; Manage Users</a>{% endif %}
@@ -171,6 +171,33 @@
         {% if has_perm('db_cleanup') %}<a href="/cleanup" class="btn-secondary-nav" style="background:#fee2e2;color:#991b1b;border-color:#fca5a5;">&#9888; DB Cleanup</a>{% endif %}
         {% if has_perm('legacy_migrate') %}<a href="/migrate" class="btn-secondary-nav" style="background:#fee2e2;color:#991b1b;border-color:#fca5a5;">&#9888; Legacy Migrate</a>{% endif %}
         {% if has_perm('wipe_presets') %}<a href="/wipe_all_presets" class="btn-secondary-nav" style="background:#fee2e2;color:#991b1b;border-color:#fca5a5;" onclick="return confirm('WARNING: Permanently wipe ALL saved task presets?');">&#9888; Wipe Presets</a>{% endif %}
+    </div>
+    {% endif %}
+
+    {% if has_perm('live_analytics') %}
+    <div id="user-analytics-section" style="display: none; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.06); margin-bottom: 18px; border-top: 4px solid #17a2b8;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px;">
+            <h4 style="margin: 0; color: #333;">&#128200; Live Pipeline Analytics</h4>
+            <div style="display:flex;gap:8px;align-items:center;">
+                <span id="userAnalyticsStatus" style="font-size:12px;color:#64748b;font-weight:600;"></span>
+                <button type="button" onclick="loadUserAnalytics(true)" class="btn-secondary-nav" style="padding:4px 10px;font-size:12px;cursor:pointer;">&#8635; Refresh</button>
+                <button type="button" onclick="toggleUserAnalytics()" class="btn-secondary-nav" style="padding:4px 10px;font-size:12px;cursor:pointer;">&times; Hide</button>
+            </div>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 20px; justify-content: space-around; align-items: stretch;">
+            <div style="flex: 1; min-width: 200px; max-width: 250px;">
+                <canvas id="userStatusChart"></canvas>
+            </div>
+            <div style="flex: 2; min-width: 300px; max-width: 500px;">
+                <canvas id="userWorkloadChart"></canvas>
+            </div>
+            <div style="flex: 1; min-width: 280px; max-width: 350px; background: #fdfdfd; padding: 15px; border-radius: 8px; border: 1px solid #eee; display: flex; flex-direction: column; justify-content: space-between;">
+                <div id="userKpiSummaryText" style="font-family: 'Courier New', Courier, monospace; font-size: 14px; color: #000; line-height: 1.5; margin-bottom: 15px;">Loading 3-months KPI Summary...</div>
+                <div style="width: 100%; height: 180px;">
+                    <canvas id="userKpiMonthChart"></canvas>
+                </div>
+            </div>
+        </div>
     </div>
     {% endif %}
 
@@ -1332,5 +1359,130 @@
             renderPersonalBoard();
         };
     </script>
+{% if has_perm('live_analytics') %}
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+        <script id="userAnalyticsScript">
+        let _uaLoaded = false;
+        const _uaCharts = {};
+
+        function toggleUserAnalytics() {
+            const sec = document.getElementById('user-analytics-section');
+            if (!sec) return;
+            const opening = (sec.style.display === 'none' || !sec.style.display);
+            sec.style.display = opening ? 'block' : 'none';
+            if (opening && !_uaLoaded) loadUserAnalytics(false);
+        }
+
+        function _uaDestroy(key) {
+            if (_uaCharts[key]) { _uaCharts[key].destroy(); delete _uaCharts[key]; }
+        }
+
+        async function loadUserAnalytics(force) {
+            if (_uaLoaded && !force) return;
+            const statusEl = document.getElementById('userAnalyticsStatus');
+            if (statusEl) statusEl.textContent = 'Loading...';
+            try {
+                const res = await fetch('/api/live_analytics', { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                const data = await res.json();
+                if (!res.ok || data.status !== 'ok') {
+                    if (statusEl) statusEl.textContent = data.error || 'Access denied.';
+                    return;
+                }
+                _uaLoaded = true;
+                if (statusEl) statusEl.textContent = 'Updated ' + new Date().toLocaleTimeString();
+
+                const sc = data.status_counts || {};
+                _uaDestroy('status');
+                _uaCharts.status = new Chart(document.getElementById('userStatusChart').getContext('2d'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: Object.keys(sc),
+                        datasets: [{ data: Object.values(sc), backgroundColor: ['#ffc107', '#17a2b8', '#28a745', '#dc3545', '#6c757d'], borderWidth: 1 }]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: { title: { display: true, text: 'Active Database Breakdown', font: { size: 14 } }, legend: { position: 'bottom' } }
+                    }
+                });
+
+                const labels7 = [], keys7 = [];
+                for (let i = 6; i >= 0; i--) {
+                    const d = new Date();
+                    d.setDate(d.getDate() - i);
+                    const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                    keys7.push(k);
+                    labels7.push(d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }));
+                }
+                const obd = data.opened_by_date || {}, cbd = data.closed_by_date || {};
+                _uaDestroy('workload');
+                _uaCharts.workload = new Chart(document.getElementById('userWorkloadChart').getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: labels7,
+                        datasets: [
+                            { label: 'Tasks Opened', data: keys7.map(k => obd[k] || 0), backgroundColor: '#ffc107', borderRadius: 4 },
+                            { label: 'Tasks Closed', data: keys7.map(k => cbd[k] || 0), backgroundColor: '#28a745', borderRadius: 4 }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } },
+                        plugins: { title: { display: true, text: '7-Day Velocity (Opened vs Closed)', font: { size: 14 } }, legend: { position: 'bottom' } }
+                    }
+                });
+
+                const kpiData = data.kpi_summary || [];
+                const sumEl = document.getElementById('userKpiSummaryText');
+                let html = '3-months KPI Summary:<br>';
+                const kLabels = [], kCounts = [];
+                kpiData.forEach(item => {
+                    const plural = item.count === 1 ? 'Task' : 'Tasks';
+                    html += `${item.year} ${item.month_name} (1-${item.end_day}) = ${item.count} ${plural} done<br>`;
+                    kLabels.push(`${item.month_name.substring(0, 3)} '${String(item.year).substring(2)}`);
+                    kCounts.push(item.count);
+                });
+                if (sumEl) sumEl.innerHTML = html;
+
+                const maxKpi = Math.max(0, ...kCounts);
+                const dlPlugin = {
+                    id: 'userKpiDatalabels',
+                    afterDatasetsDraw: chart => {
+                        const ctx = chart.ctx;
+                        chart.data.datasets.forEach((ds, i) => {
+                            chart.getDatasetMeta(i).data.forEach((bar, idx) => {
+                                ctx.fillStyle = '#111';
+                                ctx.font = '12px Arial';
+                                ctx.textAlign = 'center';
+                                ctx.textBaseline = 'bottom';
+                                ctx.fillText(ds.data[idx], bar.x, bar.y - 4);
+                            });
+                        });
+                    }
+                };
+                _uaDestroy('kpi');
+                _uaCharts.kpi = new Chart(document.getElementById('userKpiMonthChart').getContext('2d'), {
+                    type: 'bar',
+                    plugins: [dlPlugin],
+                    data: { labels: kLabels, datasets: [{ data: kCounts, backgroundColor: '#28a745', borderRadius: 2, barPercentage: 0.7 }] },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            title: { display: true, text: 'Monthly Task Performance Visual', font: { size: 12, weight: 'bold' }, color: '#333' },
+                            legend: { display: false },
+                            tooltip: { enabled: false }
+                        },
+                        scales: {
+                            y: { display: true, beginAtZero: true, suggestedMax: maxKpi + (maxKpi * 0.2) + 1 },
+                            x: { grid: { display: false } }
+                        }
+                    }
+                });
+            } catch (err) {
+                if (statusEl) statusEl.textContent = 'Error loading analytics.';
+            }
+        }
+    </script>
+{% endif %}
 </body>
 </html>
