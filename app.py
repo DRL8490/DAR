@@ -604,48 +604,41 @@ def get_active_quick_chips(user_name=None, limit=8):
                         pair_remarks.setdefault(key, Counter())[default_rem] += 1
                 break
 
-    chips = []
-    seen_keys = set()
-
-    for (s_id, c_id), total_cnt in pair_counts.most_common(limit):
-        if s_id not in SHORT_SCOPE_TAGS or c_id not in SHORT_TASK_TAGS:
-            continue
-        scope_tag, style_color = SHORT_SCOPE_TAGS[s_id]
-        task_tag = SHORT_TASK_TAGS[c_id]
-        best_rem = ""
-        if (s_id, c_id) in pair_remarks and len(pair_remarks[(s_id, c_id)]) > 0:
-            best_rem = pair_remarks[(s_id, c_id)].most_common(1)[0][0]
-        chips.append({
-            "label": f"{scope_tag} • {task_tag} ({total_cnt}x)",
-            "scope_id": s_id,
-            "task_id": c_id,
-            "default_remark": best_rem[:80],
-            "style": style_color,
-            "count": total_cnt
-        })
-        seen_keys.add((s_id, c_id))
-
-    # 3. Also append any custom Admin-pinned chips from AppConfig if space remains
+    # --- CUSTOM_CHIPS_FIRST_START ---
+    chips, seen_keys = [], set()
     try:
         config = AppConfig.query.first()
         if config and config.schema_data:
-            data = json.loads(config.schema_data)
-            for c in data.get("quick_chips", []):
+            for c in json.loads(config.schema_data).get("quick_chips", []):
                 k = (c.get("scope_id"), c.get("task_id"))
-                if k not in seen_keys and len(chips) < limit:
+                if k not in seen_keys:
                     chips.append(c)
                     seen_keys.add(k)
     except Exception:
         pass
 
-    # 4. Pad with fallback defaults if a brand-new user has fewer than 6 chips
+    for (s_id, c_id), total_cnt in pair_counts.most_common(limit):
+        if len(chips) >= limit:
+            break
+        if s_id not in SHORT_SCOPE_TAGS or c_id not in SHORT_TASK_TAGS or (s_id, c_id) in seen_keys:
+            continue
+        scope_tag, style_color = SHORT_SCOPE_TAGS[s_id]
+        task_tag = SHORT_TASK_TAGS[c_id]
+        best_rem = pair_remarks[(s_id, c_id)].most_common(1)[0][0] if pair_remarks.get((s_id, c_id)) else ""
+        chips.append({
+            "label": f"{scope_tag} \u2022 {task_tag} ({total_cnt}x)",
+            "scope_id": s_id, "task_id": c_id,
+            "default_remark": best_rem[:80], "style": style_color, "count": total_cnt,
+        })
+        seen_keys.add((s_id, c_id))
+
     for fb in QUICK_PICK_CHIPS:
         k = (fb["scope_id"], fb["task_id"])
         if k not in seen_keys and len(chips) < limit:
             chips.append(fb)
             seen_keys.add(k)
-
     return chips
+    # --- CUSTOM_CHIPS_FIRST_END ---
 
 # Pre-seeded Top Historical Omni-Search Pairs from the 1,809-Task Register
 HISTORICAL_OMNI_SEEDS = [
@@ -2528,7 +2521,7 @@ def new_task():
                                macro_scopes_json=json.dumps(macro_scopes_list),
                                core_tasks_json=json.dumps(get_merged_core_tasks(master_schema.get('activities', {}))),
                                omni_cards_json=json.dumps(omni_cards),
-                               quick_chips_json=json.dumps(get_active_quick_chips(current_user.name)), is_admin=is_user_admin(current_user),
+                               quick_chips_json=json.dumps(get_active_quick_chips(current_user.name)), is_admin=is_user_admin(current_user), can_customize_chips=user_has_any_perm(current_user, ('system_config', 'admin_board')),
                                presets_json=json.dumps(presets_dict),
                                frequent_patterns_json=json.dumps(frequent_patterns),
                                recent_history_json=json.dumps(recent_history),
@@ -2744,6 +2737,41 @@ def cancel_task(task_id):
     resequence_queue(task.assigned_to)
     flash('Task canceled.', 'error')
     return redirect(url_for('admin_dashboard') if session.get('dashboard_view') == 'admin' else url_for('dashboard'))
+
+# --- PRESET_SAVE_API_START ---
+@app.route('/api/presets/save', methods=['POST'])
+@login_required
+def api_save_preset():
+    try:
+        data = request.get_json(silent=True) or {}
+        area = str(data.get('area') or '').strip()
+        work_scope = str(data.get('work_scope') or '').strip()
+        if not area or not work_scope:
+            return jsonify({'success': False, 'message': 'Select a Work Scope before saving a preset.'}), 400
+        p_name = str(data.get('preset_name') or '').strip() or f"{area} - {work_scope}"
+        a_raw = data.get('assigned_to', '')
+        a_str = ", ".join(str(x).strip() for x in a_raw if str(x).strip()) if isinstance(a_raw, list) else str(a_raw or '').strip()
+        p = PresetTask(
+            user_id=current_user.id, preset_name=p_name[:100],
+            req_dept=str(data.get('req_dept') or 'General').strip()[:100],
+            req_name=str(data.get('req_name') or '').strip()[:100],
+            assigned_to=a_str[:100], command_verb=str(data.get('command_verb') or 'PERFORM').strip()[:50],
+            task_category=str(data.get('task_category') or '').strip()[:100],
+            area=area[:100], location=str(data.get('location') or '').strip()[:100],
+            sub_location=str(data.get('sub_location') or '').strip()[:100],
+            work_scope=work_scope[:100], instrument=str(data.get('instrument') or '').strip()[:100],
+            action_required=str(data.get('action_required') or '').strip()[:100],
+            remarks=str(data.get('remarks') or '').strip()
+        )
+        db.session.add(p)
+        db.session.commit()
+        p_obj = {k: getattr(p, k) or '' for k in ('req_dept', 'req_name', 'assigned_to', 'command_verb', 'task_category', 'area', 'location', 'sub_location', 'work_scope', 'instrument', 'action_required', 'remarks')}
+        p_obj['command_verb'] = p_obj['command_verb'] or 'PERFORM'
+        return jsonify({'success': True, 'id': p.id, 'preset_name': p.preset_name, 'preset': p_obj})
+    except Exception as exc:
+        db.session.rollback()
+        return jsonify({'success': False, 'message': str(exc)}), 500
+# --- PRESET_SAVE_API_END ---
 
 @app.route('/delete_preset/<int:preset_id>', methods=['POST'])
 @login_required

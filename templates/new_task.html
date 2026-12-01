@@ -51,30 +51,28 @@
         </div>
     </div>
 
-    {% if presets %}
+    <!-- SAVED_PRESETS_BAR_START -->
     <div class="card mb-3 shadow-sm" style="border-left: 5px solid #0dcaf0;">
         <div class="card-body py-2">
-            <div class="row align-items-center">
+            <div class="row align-items-center g-2">
                 <div class="col-auto fw-bold text-info"><i class="fas fa-star"></i> Saved Presets:</div>
                 <div class="col">
                     <select class="form-select form-select-sm" id="presetLoader" onchange="loadPreset()">
                         <option value="">-- Choose a saved preset --</option>
-                        {% for p in presets %}
-                            <option value="{{ p.id }}">{{ p.preset_name }}</option>
-                        {% endfor %}
+                        {% for p in presets %}<option value="{{ p.id }}">{{ p.preset_name }}</option>{% endfor %}
                     </select>
                 </div>
-                <div class="col-auto">
+                <div class="col-auto d-flex align-items-center gap-1">
+                    <button type="button" class="btn btn-sm btn-info text-white fw-bold" id="btnAddPresetTop" onclick="saveCurrentFormAsPreset()" title="Save current selections as a Preset"><i class="fas fa-plus"></i> Add Preset</button>
+                    <span id="presetSaveBadge" class="badge bg-success" style="display: none;">Saved!</span>
                     <form id="deletePresetForm" method="POST" style="display: none; margin: 0;">
-                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete Preset" onclick="return confirm('Delete this preset?');">
-                            <i class="fas fa-trash"></i>
-                        </button>
+                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete Preset" onclick="return confirm('Delete this preset?');"><i class="fas fa-trash"></i></button>
                     </form>
                 </div>
             </div>
         </div>
     </div>
-    {% endif %}
+    <!-- SAVED_PRESETS_BAR_END -->
 
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
@@ -250,6 +248,7 @@
                             <input type="checkbox" name="is_urgent" value="true" style="transform: scale(1.3); margin-right: 6px;">
                             🚨 Mark as URGENT
                         </label>
+                        <button type="button" id="btnAddPresetBottom" class="btn btn-outline-info btn-sm fw-bold" onclick="saveCurrentFormAsPreset()" title="Save current selections as a Preset"><i class="fas fa-star me-1"></i>Add Preset</button>
                         <button type="submit" class="btn btn-primary btn-lg px-4 fw-bold shadow-sm">
                             <i class="fas fa-paper-plane me-1"></i> Submit Task
                         </button>
@@ -440,7 +439,7 @@
         taskById[t.id] = t;
     });
 
-    const IS_ADMIN = {{ 'true' if is_admin else 'false' }};
+    const IS_ADMIN = {{ 'true' if (can_customize_chips or is_admin) else 'false' }};
 
     function initQuickChips() {
         const container = document.getElementById('quickChipsContainer');
@@ -900,24 +899,61 @@
         container.appendChild(input);
     }
 
+    // --- PRESET_JS_START ---
     function loadPreset() {
         const pId = document.getElementById('presetLoader').value;
         const delForm = document.getElementById('deletePresetForm');
-        if (!pId || !allPresets[pId]) {
-            if(delForm) delForm.style.display = 'none';
-            return;
-        }
-        if(delForm) {
-            delForm.action = "{{ url_for('delete_preset', preset_id=0) }}".replace('0', pId);
-            delForm.style.display = 'block';
-        }
+        if (!pId || !allPresets[pId]) { if (delForm) delForm.style.display = 'none'; return; }
+        if (delForm) { delForm.action = "{{ url_for('delete_preset', preset_id=0) }}".replace('0', pId); delForm.style.display = 'block'; }
         const p = allPresets[pId];
         applyHistoryItem(p);
-        if (p.remarks) {
-            document.getElementById('remarks_input').value = p.remarks;
-            updateKpiPreviewBadge();
+        if (p.req_name && document.getElementById('requestor_name')) document.getElementById('requestor_name').value = p.req_name;
+        if (p.req_dept && document.getElementById('requestor_dept')) document.getElementById('requestor_dept').value = p.req_dept;
+        if (p.remarks !== undefined && document.getElementById('remarks_input')) {
+            document.getElementById('remarks_input').value = p.remarks || '';
+            if (typeof updateKpiPreviewBadge === 'function') updateKpiPreviewBadge();
         }
     }
+
+    async function saveCurrentFormAsPreset() {
+        const frm = document.querySelector('form[method="POST"]:not(#deletePresetForm)') || document.querySelector('form');
+        const gVal = (nm) => { const el = frm ? frm.querySelector('[name="' + nm + '"]') : null; return el ? (el.value || '').trim() : ''; };
+        const area = gVal('area'), workScope = gVal('work_scope'), actionReq = gVal('action_required');
+        if (!area || !workScope) {
+            alert('Please select a Work Scope (Step 1) and Survey Task (Step 2) first, then click Add Preset.');
+            const scEl = document.getElementById('macro_scope_select');
+            if (scEl) { scEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); scEl.focus(); }
+            return;
+        }
+        const scOpt = document.getElementById('macro_scope_select');
+        const scTxt = (scOpt && scOpt.selectedIndex > 0) ? scOpt.options[scOpt.selectedIndex].text : workScope;
+        const pName = prompt('Enter a name for this Saved Preset:', (scTxt + (actionReq ? ' - ' + actionReq : '')).slice(0, 90));
+        if (pName === null || !pName.trim()) return;
+        const assigned = Array.from(frm.querySelectorAll('[name="assigned_to"]')).map(el => (el.value || '').trim()).filter(Boolean);
+        const payload = {
+            preset_name: pName.trim(), area: area, location: gVal('location'), sub_location: gVal('sub_location'),
+            work_scope: workScope, command_verb: gVal('command_verb') || 'PERFORM', task_category: gVal('task_category'),
+            action_required: actionReq, instrument: gVal('instrument'), remarks: gVal('remarks'),
+            req_name: gVal('requestor_name'), req_dept: gVal('requestor_dept') || 'General', assigned_to: assigned
+        };
+        try {
+            const res = await fetch('/api/presets/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            const data = await res.json();
+            if (!res.ok || !data.success) { alert('Could not save preset: ' + (data.message || 'Unknown error')); return; }
+            allPresets[String(data.id)] = data.preset;
+            const loader = document.getElementById('presetLoader');
+            if (loader) {
+                const opt = document.createElement('option');
+                opt.value = String(data.id); opt.textContent = data.preset_name;
+                loader.appendChild(opt); loader.value = String(data.id);
+                const delForm = document.getElementById('deletePresetForm');
+                if (delForm) { delForm.action = "{{ url_for('delete_preset', preset_id=0) }}".replace('0', String(data.id)); delForm.style.display = 'block'; }
+            }
+            const b = document.getElementById('presetSaveBadge');
+            if (b) { b.style.display = 'inline-block'; setTimeout(() => { b.style.display = 'none'; }, 2500); }
+        } catch (err) { alert('Network error saving preset: ' + err); }
+    }
+    // --- PRESET_JS_END ---
 
     initQuickChips();
     initMacroScopeDropdown();
