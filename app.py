@@ -48,7 +48,7 @@ s = URLSafeTimedSerializer(app.config['SECRET_KEY'])
 ADMIN_EMAILS = [
     'daryll.enano@nmdc-group.com',
     'daryll.enano@nmdc-group.com',
-    'stratos.tsavlidis@nmdc-group.com'
+    
 ]
 
 db = SQLAlchemy(app)
