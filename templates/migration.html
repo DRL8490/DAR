@@ -15,7 +15,7 @@
 
 <div class="container">
     <div class="mb-4 text-center">
-        <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left"></i> Back to Dashboard</a>
+        <a href="{{ url_for('admin_dashboard') if has_perm('admin_board') else url_for('dashboard') }}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left"></i> Back to Dashboard</a>
     </div>
 
     {% with messages = get_flashed_messages(with_categories=true) %}

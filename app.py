@@ -1726,7 +1726,8 @@ def usage_telemetry():
             </div>
             <div class="d-flex gap-2">
                 <a href="/export_telemetry_excel?user={{ selected_user }}&endpoint={{ selected_endpoint }}&date_from={{ date_from }}&date_to={{ date_to }}" class="btn btn-success fw-bold">📥 Export Telemetry (.xlsx)</a>
-                <a href="/admin_dashboard" class="btn btn-primary fw-bold">⬅ Back to Admin Dashboard</a>
+                {% if has_perm('admin_board') %}<a href="/admin_dashboard" class="btn btn-primary fw-bold">&larr; Admin Dashboard</a>{% endif %}
+                <a href="/" class="btn {{ 'btn-outline-secondary' if has_perm('admin_board') else 'btn-primary' }} fw-bold">&larr; Back to Dashboard</a>
             </div>
         </div>
 

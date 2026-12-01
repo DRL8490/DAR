@@ -27,7 +27,7 @@
 <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-3">
     <div class="container">
         <a class="navbar-brand fw-bold" href="#"><i class="fas fa-plus-circle text-info me-1"></i> Open New Survey Task</a>
-        <a href="{{ url_for('admin_dashboard') if session.get('dashboard_view') == 'admin' else url_for('dashboard') }}" class="btn btn-outline-light btn-sm fw-bold">
+        <a href="{{ url_for('admin_dashboard') if (has_perm('admin_board') and session.get('dashboard_view') == 'admin') else url_for('dashboard') }}" class="btn btn-outline-light btn-sm fw-bold">
             <i class="fas fa-arrow-left me-1"></i> Back to Dashboard
         </a>
     </div>

@@ -78,7 +78,7 @@
             {% if session.get('dashboard_view') == 'admin' %}
             <a href="/usage_telemetry" class="btn btn-dark"><i class="fas fa-satellite-dish"></i> Usage Telemetry</a>
             {% endif %}
-            <a href="{{ url_for('admin_dashboard') if session.get('dashboard_view') == 'admin' else url_for('dashboard') }}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left"></i> Back to Dashboard</a>
+            <a href="{{ url_for('admin_dashboard') if (has_perm('admin_board') and session.get('dashboard_view') == 'admin') else url_for('dashboard') }}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left"></i> Back to Dashboard</a>
         </div>
     </div>
 

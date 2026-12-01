@@ -33,8 +33,9 @@
             <button type="button" class="btn btn-light fw-bold text-dark" onclick="openQrModal()"><i class="fas fa-qrcode me-1"></i> Scan QR</button>
             <a href="/mti/mobile" class="btn btn-warning fw-bold text-dark"><i class="fas fa-mobile-alt me-1"></i> Mobile Input Page</a>
             <a href="/mti/export_excel" class="btn btn-success fw-bold"><i class="fas fa-file-excel me-1"></i> Export MTI Ledger &amp; Logs (.xlsx)</a>
-            <a href="/reports" class="btn btn-info fw-bold text-dark"><i class="fas fa-chart-pie me-1"></i> Reports Hub</a>
-            <a href="/admin_dashboard" class="btn btn-outline-light fw-bold"><i class="fas fa-arrow-left me-1"></i> Admin Dashboard</a>
+            {% if has_perm('reports_gen') %}<a href="/reports" class="btn btn-info fw-bold text-dark"><i class="fas fa-chart-pie me-1"></i> Reports Hub</a>{% endif %}
+            {% if has_perm('admin_board') %}<a href="/admin_dashboard" class="btn btn-outline-light fw-bold"><i class="fas fa-arrow-left me-1"></i> Admin Dashboard</a>{% endif %}
+            <a href="/" class="btn btn-outline-light fw-bold"><i class="fas fa-home me-1"></i> Dashboard</a>
         </div>
     </div>
 
