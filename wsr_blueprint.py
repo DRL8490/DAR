@@ -911,6 +911,104 @@ def build_baseline_from_release(rec) -> dict:
     }
 
 
+def _prepare_dynamic_wsr_template(hub_meta: dict, tpl_context: dict, category_widths: dict) -> str:
+    import tempfile
+    _, WsrState, _, _ = get_wsr_db_models()
+    saved_order = []
+    if WsrState:
+        try:
+            st = WsrState.query.filter_by(key="visual_hub_slot_order").first()
+            if st and st.data_json:
+                arr = json.loads(st.data_json)
+                if isinstance(arr, list):
+                    saved_order = [str(x).strip() for x in arr if str(x).strip()]
+        except Exception:
+            pass
+    rank = {sid: i for i, sid in enumerate(saved_order)}
+
+    canonical_ids = {
+        "img_on_ahdd", "img_on_tienli", "img_on_tienli_photo",
+        "img_on_b37", "img_on_b37_photo", "img_on_tunghsiao", "img_on_tunghsiao_photo",
+        "img_nr_t1_float", "img_nr_t1_main", "img_nr_t8",
+        "img_nr_midline", "img_nr_dump_tc", "img_nr_dump_ts",
+        "img_off_matt_1", "img_off_matt_3", "img_off_fengmiao",
+    }
+    photo_only_ids = {"img_on_tienli_photo", "img_on_b37_photo", "img_on_tunghsiao_photo"}
+
+    deleted_ids = {
+        k for k, r in (hub_meta or {}).items()
+        if (not k.startswith("img_tbl_")) and getattr(r, "scope", "") == "__DELETED__"
+    }
+
+    pre_doc = docx.Document(TEMPLATE_PATH)
+    paras = list(pre_doc.paragraphs)
+    to_remove = set()
+    for idx, para in enumerate(paras):
+        txt = para.text or ""
+        for did in deleted_ids:
+            if f"{{{{ {did} }}}}" in txt or f"{{{{{did}}}}}" in txt:
+                to_remove.add(idx)
+                if did not in photo_only_ids and idx - 1 >= 0 and f"date_{did}" in (paras[idx - 1].text or ""):
+                    to_remove.add(idx - 1)
+                    prev_clean = (paras[idx - 1].text or "").strip().lstrip("\u2013- ").strip()
+                    if idx - 2 >= 0 and prev_clean.startswith("Monitoring Survey"):
+                        to_remove.add(idx - 2)
+    for idx in sorted(to_remove, reverse=True):
+        el = paras[idx]._element
+        if el.getparent() is not None:
+            el.getparent().remove(el)
+
+    custom_recs = [
+        r for k, r in (hub_meta or {}).items()
+        if (not k.startswith("img_tbl_")) and (k not in canonical_ids) and getattr(r, "scope", "") != "__DELETED__"
+    ]
+    custom_recs.sort(key=lambda r: (rank.get(r.img_id, 100000), r.img_id))
+
+    by_scope = {"ONSHORE": [], "NEARSHORE": [], "OFFSHORE": []}
+    for r in custom_recs:
+        sc = (getattr(r, "scope", "") or "ONSHORE").strip().upper()
+        if sc not in by_scope:
+            sc = "ONSHORE"
+        by_scope[sc].append(r)
+
+    anchors = {"ONSHORE": None, "NEARSHORE": None, "OFFSHORE": None}
+    for para in pre_doc.paragraphs:
+        t = para.text.strip()
+        if t.startswith("NEARSHORE") and anchors["ONSHORE"] is None:
+            anchors["ONSHORE"] = para
+        elif t.startswith("OFFSHORE") and anchors["NEARSHORE"] is None:
+            anchors["NEARSHORE"] = para
+        elif t.startswith("Daily Survey Activities") and anchors["OFFSHORE"] is None:
+            anchors["OFFSHORE"] = para
+
+    for sc, recs in by_scope.items():
+        anc = anchors.get(sc)
+        if not recs or anc is None:
+            continue
+        for r in recs:
+            title = (getattr(r, "title", "") or r.img_id).strip()
+            sdate = (getattr(r, "survey_date", "") or "").strip()
+            cap_text = f"{title} ({sdate})" if sdate else title
+            cap_p = anc.insert_paragraph_before()
+            cap_p.paragraph_format.keep_with_next = True
+            cap_p.paragraph_format.keep_together = True
+            cap_p.paragraph_format.space_before = Pt(6)
+            cap_p.paragraph_format.space_after = Pt(2)
+            cr = cap_p.add_run(cap_text)
+            cr.font.name = "Arial"
+            cr.bold = True
+
+            tag_key = f"custom_wsr_{r.img_id}"
+            img_p = anc.insert_paragraph_before(f"{{{{ {tag_key} }}}}")
+            img_p.paragraph_format.space_after = Pt(4)
+            tpl_context[tag_key] = r.img_id
+
+    fd, tmp_path = tempfile.mkstemp(suffix=".docx", dir=OUTPUT_DIR)
+    os.close(fd)
+    pre_doc.save(tmp_path)
+    return tmp_path
+
+
 def generate_wsr_documents(payload: dict) -> dict:
     from docxtpl import DocxTemplate, InlineImage
 
@@ -924,7 +1022,8 @@ def generate_wsr_documents(payload: dict) -> dict:
         except Exception:
             pass
 
-    tpl = DocxTemplate(TEMPLATE_PATH)
+    dynamic_context = {}
+    tmp_tpl_path = None
     context = {
         "year_week": payload.get("year_week", "2026.43"),
         "report_date_top": payload.get("report_date_top", "October 26, 2026"),
@@ -939,6 +1038,8 @@ def generate_wsr_documents(payload: dict) -> dict:
     }
 
     hub_meta = hydrate_images_from_db() or {}
+    tmp_tpl_path = _prepare_dynamic_wsr_template(hub_meta, dynamic_context, category_widths)
+    tpl = DocxTemplate(tmp_tpl_path)
     images_cfg = payload.get("images", {})
     for img_id, img_data in images_cfg.items():
         is_tbl = img_id.startswith("img_tbl_")
@@ -987,8 +1088,25 @@ def generate_wsr_documents(payload: dict) -> dict:
     out_docx = os.path.join(OUTPUT_DIR, docx_name)
     out_pdf = os.path.join(OUTPUT_DIR, pdf_name)
 
-    tpl.render(context)
-    tpl.save(out_docx)
+    try:
+        for tag_key, cid in dynamic_context.items():
+            rec = hub_meta.get(cid)
+            p_img = find_persistent_image(cid)
+            sc = (getattr(rec, "scope", "") or "ONSHORE").upper()
+            w_mm = category_widths.get(sc, 130)
+            title = (getattr(rec, "title", "") or cid).strip()
+            context[tag_key] = InlineImage(tpl, p_img, width=Mm(w_mm)) if p_img else f"[Missing Image: {title}]"
+        for k, v in list(context.items()):
+            if isinstance(v, InlineImage) and getattr(v, "tpl", None) is not tpl:
+                v.tpl = tpl
+        tpl.render(context)
+        tpl.save(out_docx)
+    finally:
+        if tmp_tpl_path and os.path.exists(tmp_tpl_path):
+            try:
+                os.remove(tmp_tpl_path)
+            except Exception:
+                pass
 
     doc = docx.Document(out_docx)
     if admin_tables:
