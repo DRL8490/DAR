@@ -441,6 +441,29 @@ Previous Hardware Movement and Status:
           </div>
         </div>
 
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-3 mb-5 bg-slate-50 border border-slate-200 rounded-lg p-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Prepared By (Preset)</label>
+            <select id="wsr-preparer-preset" onchange="applyPreparerPreset()" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs font-semibold bg-white">
+              <option value="daryll">Daryll Enano (Chief Surveyor)</option>
+              <option value="abror">Mohamad Abror Hediarto (Project Surveyor)</option>
+              <option value="custom">Custom...</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Sign-Off Name</label>
+            <input type="text" id="wsr-preparer-name" value="Daryll Enano" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Designation</label>
+            <input type="text" id="wsr-preparer-title" value="Chief Surveyor" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Header E-mail</label>
+            <input type="text" id="wsr-preparer-email" value="daryll.enano@nmdc-group.com" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white" />
+          </div>
+        </div>
+
                 <div class="flex flex-wrap items-center justify-between gap-2 bg-indigo-50 border border-indigo-200 rounded-lg px-4 py-2 mb-5 text-xs">
           <div class="flex items-center gap-2 text-indigo-900">
             <span class="font-bold">?? Shared Team Workspace:</span>
@@ -1589,83 +1612,69 @@ Rewrite and polish the user's draft notes for the specified WSR section into for
         }
       }
 
-      // 1. Build Executive Highlights from Current Week's Log
+      // 1. Build Executive Highlights from Current Week's Log (WSR_PHASE1_EXEC_SYNTH_V1)
       const highlights = [];
-
       for (const [boat, statuses] of Object.entries(vesselActivities)) {
         if (!statuses || statuses.length === 0) continue;
-        const activeOps = statuses.filter(s => !/standby/i.test(s));
+        const activeOps = statuses.filter(s => !/standby/i.test(s)).map(s => s.replace(/\bDTP\b/g, 'DTPS'));
         const standbyCount = statuses.filter(s => /standby/i.test(s)).length;
         if (activeOps.length > 0) {
           let hStr = `Hydrographic Survey Vessel (${boat}): ${activeOps.map(s => s.replace(/\.$/, '')).join('; ')}`;
-          if (standbyCount > 0) {
-            hStr += ` (following weather standby at port).`;
-          } else {
-            hStr += `.`;
-          }
+          hStr += standbyCount > 0 ? ' (following weather standby at port).' : '.';
           highlights.push(hStr);
         } else if (standbyCount > 0) {
           highlights.push(`Hydrographic Survey Vessel (${boat}): On weather standby at port.`);
         }
       }
 
-      if (taichungTasks.length > 0) {
-        const hasSettlement = taichungTasks.some(t => /settlement/i.test(t));
-        const specificTc = [];
-        if (hasSettlement) {
-          specificTc.push('Completed daily Taichung AHDD road settlement monitoring surveys and daily processing reports');
+      // Aggregate weekly Concrete Mattress placements into one executive total
+      let totalMattressUnits = 0;
+      const mtiRe = /Concrete Mattress Placement Confirmed\s*\((\d+)\s*units?\)/gi;
+      let mtiMatch;
+      while ((mtiMatch = mtiRe.exec(rawText || '')) !== null) {
+        totalMattressUnits += parseInt(mtiMatch[1], 10) || 0;
+      }
+      if (totalMattressUnits > 0) {
+        highlights.push(`Concrete Mattress Placement Confirmed (total ${totalMattressUnits} units)`);
+      }
+
+      if (highlights.length === 0) {
+        const scopes = [];
+        if (taichungTasks.length > 0) scopes.push('Taichung AHDD & Onshore Site');
+        if (tunghsiaoTasks.length > 0) scopes.push('Tunghsiao Temporary Platform');
+        if (officeMarineTasks.length > 0) scopes.push('Wuqi Office & Marine Deliverables');
+        if (scopes.length > 0) {
+          highlights.push(`Weekly survey operations progressed across ${scopes.join(', ')}.`);
         }
-        taichungTasks.forEach(t => {
-          if (!/settlement/i.test(t)) {
-            const stripped = stripTaskCategoryPrefix(t).replace(/\.$/, '');
-            if (stripped && !specificTc.includes(stripped)) specificTc.push(stripped);
-          }
-        });
-        highlights.push(`Taichung Onshore & AHDD Site Operations: ${specificTc.join('; ')}.`);
       }
 
-      if (tunghsiaoTasks.length > 0) {
-        const specificTs = [];
-        tunghsiaoTasks.forEach(t => {
-          const stripped = stripTaskCategoryPrefix(t).replace(/\.$/, '');
-          if (stripped && !specificTs.includes(stripped)) specificTs.push(stripped);
+      // 2. Build Look Ahead (Carry forward from Previous WSR; split run-on multi-sentence blocks)
+      const lookAhead = [];
+      (parsedPrevWsrData.look_ahead || []).forEach(rawItem => {
+        const clean = String(rawItem || '').trim();
+        if (!clean) return;
+        const parts = clean.length > 180
+          ? clean.split(/(?<=\.)\s+(?=[A-Z][a-zA-Z0-9\s\-]{2,})/).map(s => s.trim()).filter(Boolean)
+          : [clean];
+        parts.forEach(p => {
+          if (!lookAhead.some(e => e.toLowerCase() === p.toLowerCase())) lookAhead.push(p);
         });
-        highlights.push(`Tunghsiao Temporary Platform & AHDD Site Operations: ${specificTs.join('; ')}.`);
-      }
-
-      if (officeMarineTasks.length > 0) {
-        const specificOm = [];
-        officeMarineTasks.forEach(t => {
-          const stripped = stripTaskCategoryPrefix(t).replace(/\.$/, '');
-          if (stripped && !specificOm.includes(stripped)) specificOm.push(stripped);
-        });
-        highlights.push(`Wuqi Office & Marine Engineering Deliverables: ${specificOm.join('; ')}.`);
-      }
-
-      otherTasks.forEach(ot => {
-        highlights.push(stripTaskCategoryPrefix(ot));
       });
 
-      // 2. Build Look Ahead (Carry forward from Previous WSR + add new DTR follow-ups)
-      const lookAhead = [...(parsedPrevWsrData.look_ahead || [])];
-      if (dtrOutstandingList && dtrOutstandingList.length > 0) {
-        const uniqueDtrOut = [...new Set(dtrOutstandingList.map(x => x.replace(/^[>\-\s]+/, '').trim()).filter(Boolean))];
-        uniqueDtrOut.forEach(item => {
-          if (!lookAhead.some(existing => existing.toLowerCase().includes(item.toLowerCase()))) {
-            lookAhead.push(`Scheduled Follow-Up Scope: ${item.replace(/\.+$/, '')}.`);
-          }
-        });
-      }
-
-      // 3. Build Outstanding Tasks (Carry forward from Previous WSR + append current DTR actions)
+      // 3. Build Outstanding Tasks (Carry forward + standalone non-routine DTR deliverables)
       const outstanding = (parsedPrevWsrData.outstanding_tasks || []).filter(
         x => !x.startsWith('Active Field/Office DTR Action Items:')
       );
+      const routineSkipRe = /(drafting\s+20012-wsr|stake\s*out\s+vertical\s+drilling|gather\s+data\s+of\s+the\s+road\s+settlement)/i;
       if (dtrOutstandingList && dtrOutstandingList.length > 0) {
         const uniqueDtrOut = [...new Set(dtrOutstandingList.map(x => x.replace(/^[>\-\s]+/, '').trim()).filter(Boolean))];
-        if (uniqueDtrOut.length > 0) {
-          outstanding.push(`Active Field/Office DTR Action Items: ${uniqueDtrOut.map(u => u.replace(/\.+$/, '')).join('; ')}.`);
-        }
+        uniqueDtrOut.forEach(item => {
+          if (routineSkipRe.test(item)) return;
+          const clean = item.replace(/\.+$/, '');
+          if (!outstanding.some(e => e.toLowerCase().includes(clean.toLowerCase()))) {
+            outstanding.push(clean);
+          }
+        });
       }
 
       // 4. Build Hardware Movement and Status (Carry forward standing HQ memos from Previous WSR + add current week hardware events)
@@ -2169,6 +2178,9 @@ Rewrite and polish the user's draft notes for the specified WSR section into for
         year_week: document.getElementById('wsr-week').value,
         report_date_top: document.getElementById('wsr-date-top').value,
         report_date_bottom: document.getElementById('wsr-date-bottom').value,
+        preparer_name: document.getElementById('wsr-preparer-name')?.value || 'Daryll Enano',
+        preparer_title: document.getElementById('wsr-preparer-title')?.value || 'Chief Surveyor',
+        preparer_email: document.getElementById('wsr-preparer-email')?.value || 'daryll.enano@nmdc-group.com',
         highlights: document.getElementById('wsr-highlights').value.split('\n').filter(Boolean),
         look_ahead: document.getElementById('wsr-lookahead').value.split('\n').filter(Boolean),
         outstanding_tasks: document.getElementById('wsr-outstanding').value.split('\n').filter(Boolean),
@@ -2332,6 +2344,19 @@ Rewrite and polish the user's draft notes for the specified WSR section into for
       setVal('wsr-date-bottom', formatBottomDate(issueMon));
     }
 
+    const WSR_PREPARER_PRESETS = {
+      daryll: { name: 'Daryll Enano', title: 'Chief Surveyor', email: 'daryll.enano@nmdc-group.com' },
+      abror: { name: 'Mohamad Abror Hediarto', title: 'Project Surveyor', email: 'mohamad.hediarto@nmdc-group.com' }
+    };
+    function applyPreparerPreset() {
+      const sel = document.getElementById('wsr-preparer-preset')?.value;
+      const p = WSR_PREPARER_PRESETS[sel];
+      if (!p) return;
+      document.getElementById('wsr-preparer-name').value = p.name;
+      document.getElementById('wsr-preparer-title').value = p.title;
+      document.getElementById('wsr-preparer-email').value = p.email;
+    }
+
     function collectStudioDraftPayload() {
       const splitLines = (id) => (document.getElementById(id)?.value || '').split('\n').filter(Boolean);
       const imagesMeta = {};
@@ -2343,6 +2368,9 @@ Rewrite and polish the user's draft notes for the specified WSR section into for
         year_week: document.getElementById('wsr-week')?.value || '',
         report_date_top: document.getElementById('wsr-date-top')?.value || '',
         report_date_bottom: document.getElementById('wsr-date-bottom')?.value || '',
+        preparer_name: document.getElementById('wsr-preparer-name')?.value || 'Daryll Enano',
+        preparer_title: document.getElementById('wsr-preparer-title')?.value || 'Chief Surveyor',
+        preparer_email: document.getElementById('wsr-preparer-email')?.value || 'daryll.enano@nmdc-group.com',
         highlights: splitLines('wsr-highlights'), look_ahead: splitLines('wsr-lookahead'),
         outstanding_tasks: splitLines('wsr-outstanding'), hardware_status: splitLines('wsr-hardware-status'),
         raw_daily_text: document.getElementById('wsr-daily-compiled')?.value || '',
@@ -2357,6 +2385,14 @@ Rewrite and polish the user's draft notes for the specified WSR section into for
       if (draft.year_week) setVal('wsr-week', draft.year_week);
       if (draft.report_date_top) setVal('wsr-date-top', draft.report_date_top);
       if (draft.report_date_bottom) setVal('wsr-date-bottom', draft.report_date_bottom);
+      if (draft.preparer_name) setVal('wsr-preparer-name', draft.preparer_name);
+      if (draft.preparer_title) setVal('wsr-preparer-title', draft.preparer_title);
+      if (draft.preparer_email) setVal('wsr-preparer-email', draft.preparer_email);
+      const pSel = document.getElementById('wsr-preparer-preset');
+      if (pSel && draft.preparer_name) {
+        const nLow = draft.preparer_name.toLowerCase();
+        pSel.value = nLow.includes('abror') ? 'abror' : (nLow.includes('daryll') ? 'daryll' : 'custom');
+      }
       if (draft.raw_daily_text !== undefined) setVal('wsr-daily-compiled', draft.raw_daily_text);
       setVal('wsr-highlights', fmtList(draft.highlights));
       setVal('wsr-lookahead', fmtList(draft.look_ahead));
