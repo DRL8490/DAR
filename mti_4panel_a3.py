@@ -613,11 +613,13 @@ def generate_a3_4panel_chart(
         ax_p.set_title(ttl, fontsize=6.5, fontweight="bold", pad=3); ax_p.set_xlabel(x_lbl, fontsize=5.8, fontweight="bold"); ax_p.set_ylabel("Depth Z (m, TWVD2001)", fontsize=5.9, fontweight="bold")
         ax_p.tick_params(labelsize=5.2); ax_p.grid(True, linestyle=":", lw=0.45, color="#cbd5e1"); ax_p.legend(loc=leg_loc, ncol=leg_ncol, fontsize=4.3, framealpha=0.92)
 
-    buf_png = io.BytesIO()
-    fig.savefig(buf_png, format="png", dpi=125)
-    png_bytes = buf_png.getvalue()
-    pdf_bytes = b""
-    if save_pdf:
+    png_bytes, pdf_bytes = b"", b""
+    if not save_pdf:
+        buf_png = io.BytesIO()
+        fig.savefig(buf_png, format="png", dpi=125)
+        png_bytes = buf_png.getvalue()
+        fig.clf(); plt.close(fig); plt.close('all'); gc.collect()
+    else:
         from mti_4panel_reports import render_a4_landscape_figures, build_structured_report_markdown
         buf_pdf = io.BytesIO()
         with PdfPages(buf_pdf) as pdf_pages:
@@ -625,15 +627,14 @@ def generate_a3_4panel_chart(
             fig.clf(); plt.close(fig); gc.collect()
             rep_md_use = custom_report_md or build_structured_report_markdown(metrics, include_history, ledger_list, scale_p1, scale_p2)
             for f_a4 in render_a4_landscape_figures(metrics, rep_md_use):
-                pdf_pages.savefig(f_a4, dpi=150)
-                f_a4.clf(); plt.close(f_a4)
+                pdf_pages.savefig(f_a4, dpi=120)
+                f_a4.clf(); plt.close(f_a4); gc.collect()
         plt.close('all'); gc.collect()
         pdf_bytes = buf_pdf.getvalue()
-    else:
-        fig.clf(); plt.close(fig); plt.close('all'); gc.collect()
 
     for fn in ("latest_A3_4Panel_Chart", metrics["base_filename"]):
-        open(os.path.join(workspace_dir, fn + ".png"), "wb").write(png_bytes)
+        if png_bytes:
+            open(os.path.join(workspace_dir, fn + ".png"), "wb").write(png_bytes)
         if pdf_bytes:
             open(os.path.join(workspace_dir, fn + ".pdf"), "wb").write(pdf_bytes)
     return png_bytes, pdf_bytes
