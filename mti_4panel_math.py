@@ -328,16 +328,26 @@ def load_custom_catalog(workspace_dir="workspace"):
         except Exception: pass
     return []
 
+_CAD_BG_CACHE = {}
+_SEABED_NPY_CACHE = {}
+
 def load_cad_bg_polylines(workspace_dir, crossing_id):
     for fn in (f"{crossing_id}_cad_bg.json", f"{crossing_id.split('_')[0]}_L1_cad_bg.json"):
         p = os.path.join(workspace_dir, fn)
         if os.path.exists(p):
             try:
-                data = json.loads(open(p, "r", encoding="utf-8").read())
-                if isinstance(data, dict):
-                    return data.get("polylines") or []
-                if isinstance(data, list):
-                    return data
+                ap = os.path.abspath(p)
+                st_f = os.stat(ap)
+                sig = (st_f.st_mtime_ns, st_f.st_size)
+                hit = _CAD_BG_CACHE.get(ap)
+                if hit and hit[0] == sig:
+                    return hit[1]
+                with open(ap, "r", encoding="utf-8") as fh:
+                    data = json.loads(fh.read())
+                polys = (data.get("polylines") or []) if isinstance(data, dict) else (data if isinstance(data, list) else [])
+                if len(_CAD_BG_CACHE) > 64: _CAD_BG_CACHE.clear()
+                _CAD_BG_CACHE[ap] = (sig, polys)
+                return polys
             except Exception:
                 pass
     return []
@@ -394,8 +404,11 @@ def idw_interpolate(src_xy, src_z, query_xy, power=2.0):
     if len(src_xy) > 800:
         step = max(1, len(src_xy) // 800)
         src_xy, src_z = src_xy[::step], src_z[::step]
-    dx, dy = query_xy[:, 0:1] - src_xy[:, 0][None, :], query_xy[:, 1:2] - src_xy[:, 1][None, :]
-    w = 1.0 / (np.maximum(dx * dx + dy * dy, 1e-8) ** (power / 2.0))
+    dx = query_xy[:, 0:1] - src_xy[:, 0][None, :]
+    dy = query_xy[:, 1:2] - src_xy[:, 1][None, :]
+    d2 = dx * dx + dy * dy
+    np.maximum(d2, 1e-8, out=d2)
+    w = (1.0 / d2) if power == 2.0 else (1.0 / (d2 ** (power / 2.0)))
     return (w @ src_z) / np.sum(w, axis=1)
 
 def get_or_build_seabed_xyz(workspace_dir, crossing_id, boxes_dict, ref_depth_m=None):
@@ -411,11 +424,18 @@ def get_or_build_seabed_xyz(workspace_dir, crossing_id, boxes_dict, ref_depth_m=
         npy_p = os.path.join(workspace_dir, fn)
         if os.path.exists(npy_p):
             try:
-                arr = np.load(npy_p)
+                ap = os.path.abspath(npy_p)
+                st_f = os.stat(ap)
+                sig = (st_f.st_mtime_ns, st_f.st_size)
+                hit = _SEABED_NPY_CACHE.get(ap)
+                if hit and hit[0] == sig:
+                    return hit[1].copy(), "SURVEY_BATHY"
+                arr = np.load(ap)
                 if arr.ndim == 2 and arr.shape[1] >= 3 and len(arr) >= 1:
-                    arr = arr.copy()
-                    # Respect exact Z sign stored in .npy file
-                    return arr[:, :3], "SURVEY_BATHY"
+                    arr3 = np.ascontiguousarray(arr[:, :3], dtype=float)
+                    if len(_SEABED_NPY_CACHE) > 64: _SEABED_NPY_CACHE.clear()
+                    _SEABED_NPY_CACHE[ap] = (sig, arr3)
+                    return arr3.copy(), "SURVEY_BATHY"
             except Exception:
                 pass
     return np.zeros((0, 3), dtype=float), "NO_BATHY_UPLOADED"

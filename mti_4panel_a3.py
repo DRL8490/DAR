@@ -51,18 +51,21 @@ def draw_north_arrow(ax, x_lim, y_lim, north_angle_deg=0.0, sub_label="Grid N"):
 def plot_cad_background(ax, cad_polylines, is_local=False, des_e=0.0, des_n=0.0, u_short=None, u_long=None):
     if not cad_polylines:
         return
+    from matplotlib.collections import LineCollection
+    segs = []
     for poly in cad_polylines:
         arr = np.asarray(poly, dtype=float)
         if arr.ndim != 2 or len(arr) < 2:
             continue
         if is_local and u_short is not None and u_long is not None:
             d = arr[:, :2] - np.array([des_e, des_n])
-            px, py = d @ u_short, d @ u_long
+            segs.append(np.column_stack([d @ u_short, d @ u_long]))
         else:
-            px, py = arr[:, 0], arr[:, 1]
-        ln_list = ax.plot(px, py, color="#64748b", linewidth=0.65, linestyle="-", alpha=0.55, zorder=2, clip_on=True)
-        for ln in ln_list:
-            ln.set_clip_path(ax.patch)
+            segs.append(arr[:, :2])
+    if segs:
+        lc = LineCollection(segs, colors="#64748b", linewidths=0.65, linestyles="-", alpha=0.55, zorder=2, clip_on=True)
+        ax.add_collection(lc)
+        lc.set_clip_path(ax.patch)
 
 def plot_seabed_layer(ax, seabed_xyz, x_lim, y_lim, is_zoomed=False, show_contours=True, contour_interval=0.05, show_soundings=True, spot_spacing=2.0, bathy_source="NO_BATHY_UPLOADED"):
     if seabed_xyz is None or len(seabed_xyz) < 1 or bathy_source != "SURVEY_BATHY":
@@ -620,15 +623,19 @@ def generate_a3_4panel_chart(
         png_bytes = buf_png.getvalue()
         fig.clf(); plt.close(fig); plt.close('all'); gc.collect()
     else:
+        import matplotlib as _mpl
         from mti_4panel_reports import render_a4_landscape_figures, build_structured_report_markdown
+        rep_md_use = custom_report_md or build_structured_report_markdown(metrics, include_history, ledger_list, scale_p1, scale_p2)
+        _chk = rep_md_use + " " + " ".join(str(v) for v in (metrics or {}).values() if isinstance(v, str))
+        _rc_pdf = {"pdf.use14corefonts": True, "axes.unicode_minus": False} if all(ord(c) < 128 for c in _chk) else {}
         buf_pdf = io.BytesIO()
-        with PdfPages(buf_pdf) as pdf_pages:
-            pdf_pages.savefig(fig, dpi=150)
-            fig.clf(); plt.close(fig); gc.collect()
-            rep_md_use = custom_report_md or build_structured_report_markdown(metrics, include_history, ledger_list, scale_p1, scale_p2)
-            for f_a4 in render_a4_landscape_figures(metrics, rep_md_use):
-                pdf_pages.savefig(f_a4, dpi=120)
-                f_a4.clf(); plt.close(f_a4); gc.collect()
+        with _mpl.rc_context(_rc_pdf):
+            with PdfPages(buf_pdf) as pdf_pages:
+                pdf_pages.savefig(fig, dpi=150)
+                fig.clf(); plt.close(fig)
+                for f_a4 in render_a4_landscape_figures(metrics, rep_md_use):
+                    pdf_pages.savefig(f_a4, dpi=72)
+                    f_a4.clf(); plt.close(f_a4)
         plt.close('all'); gc.collect()
         pdf_bytes = buf_pdf.getvalue()
 

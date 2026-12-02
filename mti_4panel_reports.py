@@ -4,6 +4,8 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
+from matplotlib.collections import LineCollection
+from matplotlib.font_manager import FontProperties
 from matplotlib.backends.backend_pdf import PdfPages
 from mti_4panel_math import fmt_knots, format_remarks_knots, compute_cl_offset_metrics
 
@@ -723,7 +725,7 @@ def render_a4_landscape_figures(metrics, custom_report_md=None, ledger_list=None
     surv_name = metrics.get("surveyor_name", "Duty Surveyor")
 
     def _new_a4_landscape_page(page_num):
-        fig = plt.figure(figsize=(W_MM / 25.4, H_MM / 25.4), dpi=150, facecolor="white")
+        fig = plt.figure(figsize=(W_MM / 25.4, H_MM / 25.4), dpi=72, facecolor="white")
         ax = fig.add_axes([0, 0, 1, 1], frameon=False)
         ax.set_xlim(0, W_MM); ax.set_ylim(0, H_MM); ax.set_xticks([]); ax.set_yticks([])
         ax.add_patch(mpatches.Rectangle((10, 10), 277, 190, fill=False, edgecolor="#0f172a", linewidth=1.4))
@@ -769,73 +771,76 @@ def render_a4_landscape_figures(metrics, custom_report_md=None, ledger_list=None
             bold_cols = (0,)
 
         h_hdr_r, h_dat_r = 4.3, 3.9
+        fs_u = 7.3 if tbl_kind == "placed_units_9" else 7.5
+        fp_norm = FontProperties(family="monospace", size=fs_u, weight="normal")
+        fp_bold = FontProperties(family="monospace", size=fs_u, weight="bold")
+        fc_hdr = "#bae6fd" if is_placed_tbl else "#e2e8f0"
+        ec_hdr = "#0f172a" if is_placed_tbl else "#94a3b8"
+        ec_dat = "#64748b" if is_placed_tbl else "#cbd5e1"
+        col_pos_d = [
+            (0.5 * (edges[ic] + edges[ic + 1]), "center") if aligns[ic] == "center"
+            else ((edges[ic + 1] - 2.2, "right") if aligns[ic] == "right" else (edges[ic] + 1.8, "left"))
+            for ic in range(n_c)
+        ]
+        col_pos_h = [
+            (0.5 * (edges[ic] + edges[ic + 1]), "center") if aligns[ic] in ("center", "right")
+            else (edges[ic] + 1.8, "left")
+            for ic in range(n_c)
+        ]
+
+        def _flush_data_grid(ax_u, ys):
+            if len(ys) < 2: return
+            yt0, yb0 = ys[0], ys[-1]
+            h_segs = [[(13.0, yv), (284.0, yv)] for yv in ys] + [[(13.0, yb0), (13.0, yt0)], [(284.0, yb0), (284.0, yt0)]]
+            ax_u.add_collection(LineCollection(h_segs, colors=ec_dat, linewidths=0.55))
+            if len(edges) > 2:
+                ax_u.add_collection(LineCollection([[(xv, yb0), (xv, yt0)] for xv in edges[1:-1]], colors=ec_dat, linewidths=0.45))
 
         def _render_row_cells(cells_r, y_top_r, h_r, is_header=False, r_idx=0):
             is_cur_unit = (not is_header and is_placed_tbl and loc_up and any(c.strip().upper() == loc_up for c in cells_r))
             if is_header:
-                fc = "#bae6fd" if is_placed_tbl else "#e2e8f0"
-                ec = "#0f172a" if is_placed_tbl else "#94a3b8"
+                ax.add_patch(mpatches.Rectangle((13.0, y_top_r - h_r), 271.0, h_r, facecolor=fc_hdr, edgecolor=ec_hdr, linewidth=0.55))
+                if len(edges) > 2:
+                    ax.add_collection(LineCollection([[(xv, y_top_r - h_r), (xv, y_top_r)] for xv in edges[1:-1]], colors=ec_hdr, linewidths=0.45))
+                row_x_col, c_pos = "", col_pos_h
             else:
                 fc = "#f0f9ff" if is_cur_unit else ("#f8fafc" if r_idx % 2 == 0 else "#ffffff")
-                ec = "#64748b" if is_placed_tbl else "#cbd5e1"
-            ax.add_patch(mpatches.Rectangle((13.0, y_top_r - h_r), 271.0, h_r, facecolor=fc, edgecolor=ec, linewidth=0.55))
-            for xv in edges[1:-1]:
-                ax.plot([xv, xv], [y_top_r - h_r, y_top_r], color=ec, linewidth=0.45)
-
-            row_x_col = "" if is_header else get_crossing_group_color(" ".join(cells_r), default="")
-
+                if fc != "#ffffff":
+                    ax.add_patch(mpatches.Rectangle((13.0, y_top_r - h_r), 271.0, h_r, facecolor=fc, edgecolor="none", linewidth=0.0))
+                row_x_col = get_crossing_group_color(cells_r[2], default="") if (is_placed_tbl and len(cells_r) > 2) else ""
+                if not row_x_col: row_x_col = get_crossing_group_color(" ".join(cells_r), default="")
+                c_pos = col_pos_d
             yc = y_top_r - h_r / 2.0
             for ic in range(min(n_c, len(cells_r))):
-                txt_c = cells_r[ic][: max_lens[ic]]
-                al = aligns[ic] if not is_header else ("center" if aligns[ic] in ("center", "right") else "left")
-                if al == "center":
-                    xp, ha_u = 0.5 * (edges[ic] + edges[ic + 1]), "center"
-                elif al == "right":
-                    xp, ha_u = edges[ic + 1] - 2.2, "right"
-                else:
-                    xp, ha_u = edges[ic] + 1.8, "left"
-
+                txt_c, (xp, ha_u) = cells_r[ic][: max_lens[ic]], c_pos[ic]
                 if is_header:
-                    c_use, fw_use = "#0f172a", "bold"
+                    c_use, fw_b = "#0f172a", True
                 elif tbl_kind == "geodetic":
-                    if ic == 0:
-                        c_use, fw_use = "#0f172a", "bold"
-                    elif ic == 3:
-                        c_use, fw_use = act_col, "bold"
+                    if ic == 0: c_use, fw_b = "#0f172a", True
+                    elif ic == 3: c_use, fw_b = act_col, True
                     elif ic == 4:
                         u_t = txt_c.upper()
                         c_use = "#15803d" if "PASS" in u_t else ("#b91c1c" if "EXCEEDS" in u_t else "#1e293b")
-                        fw_use = "bold" if ("PASS" in u_t or "EXCEEDS" in u_t) else "normal"
-                    else:
-                        c_use, fw_use = "#1e293b", "normal"
-                elif row_x_col:
-                    c_use = row_x_col
-                    fw_use = "bold" if (is_cur_unit or ic in bold_cols) else "normal"
+                        fw_b = ("PASS" in u_t or "EXCEEDS" in u_t)
+                    else: c_use, fw_b = "#1e293b", False
                 else:
-                    c_use = "#1e293b"
-                    fw_use = "bold" if (is_cur_unit or ic in bold_cols) else "normal"
-
-                fs_u = 7.3 if tbl_kind == "placed_units_9" else 7.5
-                ax.text(xp, yc, txt_c, fontsize=fs_u, fontweight=fw_use, family="monospace", color=c_use, ha=ha_u, va="center")
+                    c_use, fw_b = (row_x_col or "#1e293b"), bool(is_cur_unit or ic in bold_cols)
+                ax.text(xp, yc, txt_c, fontproperties=(fp_bold if fw_b else fp_norm), color=c_use, ha=ha_u, va="center", parse_math=False)
 
         if y_cur - (h_hdr_r + h_dat_r) < 17.0:
-            page_no += 1
-            fig, ax = _new_a4_landscape_page(page_no)
-            figs.append(fig)
-            y_cur = 181.5
-
-        _render_row_cells(hdr_cells, y_cur + 1.4, h_hdr_r, is_header=True)
-        y_cur -= h_hdr_r
+            page_no += 1; fig, ax = _new_a4_landscape_page(page_no); figs.append(fig); y_cur = 181.5
+        _render_row_cells(hdr_cells, y_cur + 1.4, h_hdr_r, is_header=True); y_cur -= h_hdr_r
+        blk_ys = []
         for r_i, d_row in enumerate(data_rows):
             if y_cur + 1.4 - h_dat_r < 16.8:
-                page_no += 1
-                fig, ax = _new_a4_landscape_page(page_no)
-                figs.append(fig)
-                y_cur = 181.5
-                _render_row_cells(hdr_cells, y_cur + 1.4, h_hdr_r, is_header=True)
-                y_cur -= h_hdr_r
-            _render_row_cells(d_row, y_cur + 1.4, h_dat_r, is_header=False, r_idx=r_i)
-            y_cur -= h_dat_r
+                _flush_data_grid(ax, blk_ys); blk_ys = []
+                page_no += 1; fig, ax = _new_a4_landscape_page(page_no); figs.append(fig); y_cur = 181.5
+                _render_row_cells(hdr_cells, y_cur + 1.4, h_hdr_r, is_header=True); y_cur -= h_hdr_r
+            yt_r = y_cur + 1.4
+            if not blk_ys: blk_ys.append(yt_r)
+            blk_ys.append(yt_r - h_dat_r)
+            _render_row_cells(d_row, yt_r, h_dat_r, is_header=False, r_idx=r_i); y_cur -= h_dat_r
+        _flush_data_grid(ax, blk_ys)
         y_cur -= 1.0
 
     sec_counter = 0
